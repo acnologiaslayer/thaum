@@ -13,8 +13,8 @@ env/
 .pytest_cache/
 .ruff_cache/
 
-# arccode runtime
-.arccode/
+# thaum runtime
+.thaum/
 *.jsonl
 
 # OS / editor

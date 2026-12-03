@@ -9,7 +9,7 @@ import httpx
 
 from .base import tool
 
-_UA = {"User-Agent": "Mozilla/5.0 (arccode agent)"}
+_UA = {"User-Agent": "Mozilla/5.0 (thaum agent)"}
 
 
 def _strip_html(raw: str) -> str:

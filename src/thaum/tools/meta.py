@@ -31,7 +31,7 @@ def spawn_agent(args, ctx):
 def consult_advisor(args, ctx):
     agent = getattr(ctx, "agent", None)
     if not agent or not getattr(agent, "advisor_spec", None):
-        return "advisor is not configured (set ARCCODE_ADVISOR or pass --advisor)"
+        return "advisor is not configured (set THAUM_ADVISOR or pass --advisor)"
     advice = agent._consult(args.get("question", ""), "agent asked")
     if advice is None:
         return "advisor unavailable or its call budget is used up; continue on your own judgment"

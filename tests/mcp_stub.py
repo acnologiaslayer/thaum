@@ -1,4 +1,4 @@
-"""Minimal stdio MCP server stub for testing arccode's MCP client.
+"""Minimal stdio MCP server stub for testing thaum's MCP client.
 
 Implements initialize, tools/list, tools/call for a single 'echo' tool.
 """

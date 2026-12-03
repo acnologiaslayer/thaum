@@ -1,6 +1,6 @@
 """Free/paid AI service registry with auto-detection.
 
-On startup arccode probes every known service and connects to whichever are
+On startup thaum probes every known service and connects to whichever are
 usable right now: local Ollama (no key), and any hosted provider whose API key
 is present in the environment. Most listed hosted providers have a free tier.
 

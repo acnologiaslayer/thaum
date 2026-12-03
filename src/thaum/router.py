@@ -102,7 +102,7 @@ def pick_tier(tier: str, task: str, *, strict: bool = False) -> ModelSpec | None
         raise KeyError(f"unknown tier: {tier!r} (use one of {', '.join(_TIER_ORDER)})")
     intent, complexity = classify(task)
     needs = INTENT_NEEDS[intent]
-    check = not _os.environ.get("ARCCODE_NO_AUTODETECT")
+    check = not _os.environ.get("THAUM_NO_AUTODETECT")
     order = [tier] if strict else _TIER_ORDER[_TIER_ORDER.index(tier):]
     for t in order:
         pool = [s for s in MODELS.values() if s.tier == t]
@@ -128,10 +128,10 @@ def route(task: str, *, force: str | None = None) -> RouteDecision:
     # Prefer models whose provider is actually usable right now (credential-aware
     # routing). This makes zero-config runs "just work" against connected free
     # services instead of failing on a higher-scoring but unauthenticated model.
-    # Disabled in deterministic mode (ARCCODE_NO_AUTODETECT) so fitness ranking
+    # Disabled in deterministic mode (THAUM_NO_AUTODETECT) so fitness ranking
     # can be reasoned about without regard to the local environment's keys.
     import os as _os
-    if _os.environ.get("ARCCODE_NO_AUTODETECT"):
+    if _os.environ.get("THAUM_NO_AUTODETECT"):
         best = ranked[0]
         reason = (f"intent={intent} complexity={complexity} needs={sorted(needs)} "
                   f"-> {best.key} ({best.id})")

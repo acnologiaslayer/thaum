@@ -9,16 +9,16 @@ import subprocess
 
 import pytest
 
-from arccode import advisor as adv
-from arccode import providers
-from arccode.agents import Agent, AgentSpec
-from arccode.config import resolve
-from arccode.orchestrator import Orchestrator
-from arccode.providers.base import Completion, Message, ToolCall
-from arccode.router import route
-from arccode.tools import Ctx
+from thaum import advisor as adv
+from thaum import providers
+from thaum.agents import Agent, AgentSpec
+from thaum.config import resolve
+from thaum.orchestrator import Orchestrator
+from thaum.providers.base import Completion, Message, ToolCall
+from thaum.router import route
+from thaum.tools import Ctx
 
-PKG = pathlib.Path(__file__).resolve().parent.parent / "src" / "arccode"
+PKG = pathlib.Path(__file__).resolve().parent.parent / "src" / "thaum"
 EXEC = "workhorse"
 ADVISOR = "frontier-reason"
 FAIL_CMD = "python -c \"import sys; print('AssertionError: login returned 500'); sys.exit(1)\""
@@ -45,7 +45,7 @@ def models(monkeypatch):
 
         def get(model_id):
             return ad if model_id == advisor_id else ex
-        import arccode.agents.runtime as rt
+        import thaum.agents.runtime as rt
         monkeypatch.setattr(providers, "get_provider", get)
         monkeypatch.setattr(rt, "get_provider", get)
         return ex, ad
@@ -75,14 +75,14 @@ def _call(i, name, **args):
 # --- configuration ------------------------------------------------------------
 
 def test_advisor_off_by_default(monkeypatch):
-    monkeypatch.delenv("ARCCODE_ADVISOR", raising=False)
+    monkeypatch.delenv("THAUM_ADVISOR", raising=False)
     assert adv.resolve_advisor(resolve(EXEC)) is None
 
 
 def test_advisor_pairing_rejects_weaker_model(monkeypatch):
-    monkeypatch.setenv("ARCCODE_ADVISOR", "fast-cheap")
+    monkeypatch.setenv("THAUM_ADVISOR", "fast-cheap")
     assert adv.resolve_advisor(resolve(EXEC)) is None
-    monkeypatch.setenv("ARCCODE_ADVISOR", ADVISOR)
+    monkeypatch.setenv("THAUM_ADVISOR", ADVISOR)
     assert adv.resolve_advisor(resolve(EXEC)).key == ADVISOR
     # same tier is allowed (a second opinion from an equal model)
     assert adv.resolve_advisor(resolve(ADVISOR)).key == ADVISOR
@@ -90,12 +90,12 @@ def test_advisor_pairing_rejects_weaker_model(monkeypatch):
 
 def test_advisor_auto_and_tier_pick_frontier(monkeypatch):
     for value in ("auto", "tier:frontier"):
-        monkeypatch.setenv("ARCCODE_ADVISOR", value)
+        monkeypatch.setenv("THAUM_ADVISOR", value)
         assert adv.resolve_advisor(resolve(EXEC)).tier == "frontier"
 
 
 def test_advisor_unknown_model_raises(monkeypatch):
-    monkeypatch.setenv("ARCCODE_ADVISOR", "no-such-model")
+    monkeypatch.setenv("THAUM_ADVISOR", "no-such-model")
     with pytest.raises(KeyError):
         adv.resolve_advisor(resolve(EXEC))
 
@@ -108,7 +108,7 @@ def test_route_tier_small_picks_cheap_model():
 
 
 def test_new_agents_load_with_tier_and_isolation():
-    from arccode.agents import load_registry
+    from thaum.agents import load_registry
     reg = load_registry(PKG / "agents" / "registry")
     assert reg["scout"].model == "tier:small" and reg["scout"].advisor is False
     assert reg["refs"].model == "tier:small"
@@ -144,7 +144,7 @@ def test_render_transcript_keeps_task_and_recent_turns():
 # --- loop behavior --------------------------------------------------------------
 
 def test_no_advisor_tool_when_off(models, tmp_path, monkeypatch):
-    monkeypatch.delenv("ARCCODE_ADVISOR", raising=False)
+    monkeypatch.delenv("THAUM_ADVISOR", raising=False)
     ex, ad = models([_done()])
     Agent(_spec(), _ctx(tmp_path)).run("hi")
     assert "consult_advisor" not in ex.calls[0]["tools"]
@@ -153,14 +153,14 @@ def test_no_advisor_tool_when_off(models, tmp_path, monkeypatch):
 
 
 def test_agent_can_opt_out_of_advisor(models, tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_ADVISOR", ADVISOR)
+    monkeypatch.setenv("THAUM_ADVISOR", ADVISOR)
     ex, _ = models([_done()])
     Agent(_spec(advisor=False), _ctx(tmp_path)).run("hi")
     assert "consult_advisor" not in ex.calls[0]["tools"]
 
 
 def test_consult_advisor_tool_returns_advice(models, tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_ADVISOR", ADVISOR)
+    monkeypatch.setenv("THAUM_ADVISOR", ADVISOR)
     ex, ad = models(
         [_call(1, "consult_advisor", question="Should I split the module?"), _done("ok")],
         [Completion("VERDICT: proceed\nSplit by feature.", [], {"in": 100, "out": 20}, "end")])
@@ -179,7 +179,7 @@ def test_consult_advisor_tool_returns_advice(models, tmp_path, monkeypatch):
 
 
 def test_same_error_twice_asks_advisor_then_third_stops(models, tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_ADVISOR", ADVISOR)
+    monkeypatch.setenv("THAUM_ADVISOR", ADVISOR)
     _, ad = models(
         [_call(1, "bash", command=FAIL_CMD), _call(2, "bash", command=FAIL_CMD),
          _call(3, "bash", command=FAIL_CMD), _done("report: login keeps returning 500")],
@@ -200,7 +200,7 @@ def test_same_error_twice_asks_advisor_then_third_stops(models, tmp_path, monkey
 
 
 def test_retry_limit_applies_without_advisor(models, tmp_path, monkeypatch):
-    monkeypatch.delenv("ARCCODE_ADVISOR", raising=False)
+    monkeypatch.delenv("THAUM_ADVISOR", raising=False)
     models([_call(i, "bash", command=FAIL_CMD) for i in range(3)] + [_done("gave up")])
     agent = Agent(_spec(), _ctx(tmp_path))
     assert agent.run("fix it") == "gave up"
@@ -208,7 +208,7 @@ def test_retry_limit_applies_without_advisor(models, tmp_path, monkeypatch):
 
 
 def test_agent_that_ignores_stop_is_cut_off(models, tmp_path, monkeypatch):
-    monkeypatch.delenv("ARCCODE_ADVISOR", raising=False)
+    monkeypatch.delenv("THAUM_ADVISOR", raising=False)
     ex, _ = models([_call(i, "bash", command=FAIL_CMD) for i in range(10)])
     agent = Agent(_spec(), _ctx(tmp_path))
     out = agent.run("fix it")
@@ -218,7 +218,7 @@ def test_agent_that_ignores_stop_is_cut_off(models, tmp_path, monkeypatch):
 
 
 def test_completion_check_sends_agent_back_once(models, tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_ADVISOR", ADVISOR)
+    monkeypatch.setenv("THAUM_ADVISOR", ADVISOR)
     _, ad = models(
         [_call(1, "write_file", path="a.py", content="x = 1\n"), _done("first done"),
          _call(2, "write_file", path="a.py", content="x = 2\n"), _done("second done")],
@@ -233,15 +233,15 @@ def test_completion_check_sends_agent_back_once(models, tmp_path, monkeypatch):
 
 
 def test_completion_check_skipped_when_nothing_changed(models, tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_ADVISOR", ADVISOR)
+    monkeypatch.setenv("THAUM_ADVISOR", ADVISOR)
     _, ad = models([_done("just an answer")])
     assert Agent(_spec(), _ctx(tmp_path)).run("what is 2+2") == "just an answer"
     assert ad.calls == []
 
 
 def test_advisor_budget_is_enforced(models, tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_ADVISOR", ADVISOR)
-    monkeypatch.setenv("ARCCODE_ADVISOR_MAX", "1")
+    monkeypatch.setenv("THAUM_ADVISOR", ADVISOR)
+    monkeypatch.setenv("THAUM_ADVISOR_MAX", "1")
     _, ad = models(
         [_call(1, "consult_advisor", question="a"), _call(2, "consult_advisor", question="b"),
          _done()],
@@ -254,13 +254,13 @@ def test_advisor_budget_is_enforced(models, tmp_path, monkeypatch):
 
 
 def test_advisor_failure_does_not_break_the_run(models, tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_ADVISOR", ADVISOR)
+    monkeypatch.setenv("THAUM_ADVISOR", ADVISOR)
 
     class Broken:
         def complete(self, **kw):
             raise ValueError("400 bad request")
     models([_call(1, "consult_advisor", question="a"), _done("carried on")])
-    import arccode.providers as p
+    import thaum.providers as p
     advisor_id = resolve(ADVISOR).id
     orig = p.get_provider
     monkeypatch.setattr(p, "get_provider",
@@ -276,7 +276,7 @@ def _git(cwd, *args):
 
 
 def test_worktree_isolation(models, tmp_path, monkeypatch):
-    monkeypatch.delenv("ARCCODE_ADVISOR", raising=False)
+    monkeypatch.delenv("THAUM_ADVISOR", raising=False)
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-q")
@@ -310,7 +310,7 @@ def test_worktree_isolation(models, tmp_path, monkeypatch):
 
 
 def test_isolation_outside_git_runs_in_place(models, tmp_path, monkeypatch):
-    monkeypatch.delenv("ARCCODE_ADVISOR", raising=False)
+    monkeypatch.delenv("THAUM_ADVISOR", raising=False)
     agents = tmp_path / "agents"
     agents.mkdir()
     (agents / "iso.md").write_text(

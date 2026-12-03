@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import pathlib
 
+from . import paths as _paths
 from .hooks import HookManager, SlashCommands
 from .memory import MemoryStore
 from .orchestrator import Orchestrator
@@ -29,12 +30,12 @@ class App:
                  enable_mcp: bool = True):
         pkg = _pkg_dir()
         self.agents_dir = _resolve_dir(
-            agents_dir or os.environ.get("ARCCODE_AGENTS_DIR"), pkg / "agents" / "registry")
+            agents_dir or os.environ.get("THAUM_AGENTS_DIR"), pkg / "agents" / "registry")
         self.skills_dir = _resolve_dir(
-            skills_dir or os.environ.get("ARCCODE_SKILLS_DIR"), pkg / "skills" / "registry")
+            skills_dir or os.environ.get("THAUM_SKILLS_DIR"), pkg / "skills" / "registry")
         self.verbose = verbose
 
-        home = pathlib.Path(os.environ.get("ARCCODE_HOME", pathlib.Path.home() / ".arccode"))
+        home = _paths.home()
         home.mkdir(parents=True, exist_ok=True)
 
         self.skills = SkillRegistry(self.skills_dir)

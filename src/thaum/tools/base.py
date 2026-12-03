@@ -60,7 +60,7 @@ class Ctx:
         if self.yes:
             return True
         try:
-            ans = input(f"[arccode] allow danger tool '{tool_name}' {args}? [y/N] ")
+            ans = input(f"[thaum] allow danger tool '{tool_name}' {args}? [y/N] ")
         except EOFError:
             return False
         return ans.strip().lower() in ("y", "yes")

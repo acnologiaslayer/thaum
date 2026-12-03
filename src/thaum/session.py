@@ -1,6 +1,6 @@
 """Persistent, resumable sessions.
 
-Stores an agent's message history + usage to ~/.arccode/sessions/<id>.json so a
+Stores an agent's message history + usage to ~/.thaum/sessions/<id>.json so a
 run can be resumed later. Serializes the normalized Message/ToolCall types.
 """
 from __future__ import annotations
@@ -10,11 +10,12 @@ import pathlib
 import time
 import uuid
 
+from . import paths as _paths
 from .providers.base import Message, ToolCall
 
 
 def _sessions_dir() -> pathlib.Path:
-    d = pathlib.Path.home() / ".arccode" / "sessions"
+    d = _paths.home() / "sessions"
     d.mkdir(parents=True, exist_ok=True)
     return d
 

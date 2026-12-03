@@ -1,6 +1,6 @@
 """Normalized provider interface shared by every model backend.
 
-The rest of arccode only ever sees Message / ToolCall / Completion, so
+The rest of thaum only ever sees Message / ToolCall / Completion, so
 providers are hot-swappable and the agent loop is model-agnostic.
 """
 from __future__ import annotations

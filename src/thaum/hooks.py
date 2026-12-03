@@ -1,12 +1,12 @@
 """Hooks + slash commands.
 
 Hooks: shell commands run on lifecycle events (PreToolUse, PostToolUse,
-SessionStart, etc.). Config at ~/.arccode/hooks.json or ./.arccode/hooks.json:
+SessionStart, etc.). Config at ~/.thaum/hooks.json or ./.thaum/hooks.json:
   {"PreToolUse": [{"match": "bash", "command": "echo blocked >&2; exit 2"}]}
 A non-zero exit on PreToolUse blocks the tool.
 
-Slash commands: markdown files in ./.arccode/commands/*.md or
-~/.arccode/commands/*.md whose body is a prompt template with $ARGUMENTS.
+Slash commands: markdown files in ./.thaum/commands/*.md or
+~/.thaum/commands/*.md whose body is a prompt template with $ARGUMENTS.
 """
 from __future__ import annotations
 
@@ -15,6 +15,8 @@ import pathlib
 import subprocess
 
 import frontmatter
+
+from . import paths as _paths
 
 
 def _load_json(paths: list[pathlib.Path]) -> dict:
@@ -33,8 +35,8 @@ def _load_json(paths: list[pathlib.Path]) -> dict:
 class HookManager:
     def __init__(self):
         self.hooks = _load_json([
-            pathlib.Path.home() / ".arccode" / "hooks.json",
-            pathlib.Path(".arccode") / "hooks.json",
+            _paths.home() / "hooks.json",
+            pathlib.Path(".thaum") / "hooks.json",
         ])
 
     def fire(self, event: str, tool_name: str = "", payload: str = "") -> tuple[bool, str]:
@@ -55,8 +57,8 @@ class HookManager:
 class SlashCommands:
     def __init__(self):
         self.commands: dict[str, str] = {}
-        for root in (pathlib.Path(".arccode") / "commands",
-                     pathlib.Path.home() / ".arccode" / "commands"):
+        for root in (pathlib.Path(".thaum") / "commands",
+                     _paths.home() / "commands"):
             if root.exists():
                 for md in root.glob("*.md"):
                     post = frontmatter.load(str(md))

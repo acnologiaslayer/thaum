@@ -1,13 +1,13 @@
 """Config profiles: storage model + CLI lifecycle and precedence.
 
 Covers the ProfileStore round-trip, the active-pointer semantics, env application,
-and the `arccode profile` subcommands plus how `run` layers a profile under
+and the `thaum profile` subcommands plus how `run` layers a profile under
 explicit flags (command line always wins).
 """
 from typer.testing import CliRunner
 
-from arccode.cli import _merge, app
-from arccode.profiles import Profile, ProfileStore, apply_env, resolve_active
+from thaum.cli import _merge, app
+from thaum.profiles import Profile, ProfileStore, apply_env, resolve_active
 
 runner = CliRunner()
 
@@ -15,10 +15,10 @@ runner = CliRunner()
 # --- storage model ---------------------------------------------------------
 
 def test_store_roundtrip(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_HOME", str(tmp_path))
+    monkeypatch.setenv("THAUM_HOME", str(tmp_path))
     store = ProfileStore()
     store.set(Profile(name="work", agent="implementer", yes=True,
-                      env={"ARCCODE_CONFIG": "~/w.yaml"}))
+                      env={"THAUM_CONFIG": "~/w.yaml"}))
     store.set(Profile(name="local", model="ollama/qwen2.5-3b"))
     store.use("work")
     store.save()
@@ -28,12 +28,12 @@ def test_store_roundtrip(tmp_path, monkeypatch):
     assert again.active == "work"
     assert again.get("work").agent == "implementer"
     assert again.get("work").yes is True
-    assert again.get("work").env == {"ARCCODE_CONFIG": "~/w.yaml"}
+    assert again.get("work").env == {"THAUM_CONFIG": "~/w.yaml"}
     assert again.get("local").model == "ollama/qwen2.5-3b"
 
 
 def test_first_profile_becomes_active(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_HOME", str(tmp_path))
+    monkeypatch.setenv("THAUM_HOME", str(tmp_path))
     store = ProfileStore()
     store.set(Profile(name="a"))
     assert store.active == "a"          # first set auto-activates
@@ -42,7 +42,7 @@ def test_first_profile_becomes_active(tmp_path, monkeypatch):
 
 
 def test_delete_clears_active(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_HOME", str(tmp_path))
+    monkeypatch.setenv("THAUM_HOME", str(tmp_path))
     store = ProfileStore()
     store.set(Profile(name="a"))
     assert store.delete("a") is True
@@ -51,7 +51,7 @@ def test_delete_clears_active(tmp_path, monkeypatch):
 
 
 def test_corrupt_store_is_ignored(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_HOME", str(tmp_path))
+    monkeypatch.setenv("THAUM_HOME", str(tmp_path))
     (tmp_path / "profiles.json").write_text("{not json")
     store = ProfileStore.load()
     assert store.profiles == {}
@@ -59,14 +59,14 @@ def test_corrupt_store_is_ignored(tmp_path, monkeypatch):
 
 
 def test_resolve_active_env_override(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_HOME", str(tmp_path))
+    monkeypatch.setenv("THAUM_HOME", str(tmp_path))
     s = ProfileStore()
     s.set(Profile(name="a", agent="researcher"))
     s.set(Profile(name="b", agent="debugger"))
     s.use("a")
     s.save()
     assert resolve_active().name == "a"
-    monkeypatch.setenv("ARCCODE_PROFILE", "b")
+    monkeypatch.setenv("THAUM_PROFILE", "b")
     assert resolve_active().name == "b"
 
 
@@ -106,10 +106,10 @@ def test_merge_without_profile_uses_defaults():
 # --- CLI lifecycle ---------------------------------------------------------
 
 def test_cli_profile_set_list_use_delete(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_HOME", str(tmp_path))
+    monkeypatch.setenv("THAUM_HOME", str(tmp_path))
 
     r = runner.invoke(app, ["profile", "set", "work", "-a", "implementer",
-                            "--yes", "-e", "ARCCODE_CONFIG=/tmp/x.yaml", "--activate"])
+                            "--yes", "-e", "THAUM_CONFIG=/tmp/x.yaml", "--activate"])
     assert r.exit_code == 0
     assert (tmp_path / "profiles.json").exists()
 
@@ -128,14 +128,14 @@ def test_cli_profile_set_list_use_delete(tmp_path, monkeypatch):
 
 
 def test_cli_profile_use_unknown_errs(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_HOME", str(tmp_path))
+    monkeypatch.setenv("THAUM_HOME", str(tmp_path))
     r = runner.invoke(app, ["profile", "use", "ghost"])
     assert r.exit_code == 1
     assert "Unknown profile" in r.stdout
 
 
 def test_cli_profile_set_bad_env(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_HOME", str(tmp_path))
+    monkeypatch.setenv("THAUM_HOME", str(tmp_path))
     r = runner.invoke(app, ["profile", "set", "p", "-e", "NOTAKEYVALUE"])
     assert r.exit_code == 1
     assert "bad --env" in r.stdout

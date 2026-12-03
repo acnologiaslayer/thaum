@@ -8,7 +8,7 @@ import json
 
 from typer.testing import CliRunner
 
-from arccode.cli import app
+from thaum.cli import app
 
 runner = CliRunner()
 
@@ -76,7 +76,7 @@ def test_dry_run_unknown_agent_errs():
 # --- doctor ----------------------------------------------------------------
 
 def test_doctor_runs_and_reports_core_checks(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_HOME", str(tmp_path))
+    monkeypatch.setenv("THAUM_HOME", str(tmp_path))
     r = runner.invoke(app, ["doctor"])
     assert r.exit_code == 0
     for label in ("Python", "model catalog", "agents:", "profiles:",
@@ -85,16 +85,16 @@ def test_doctor_runs_and_reports_core_checks(tmp_path, monkeypatch):
 
 
 def test_doctor_flags_bad_config(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_HOME", str(tmp_path))
-    monkeypatch.setenv("ARCCODE_CONFIG", str(tmp_path / "missing.yaml"))
+    monkeypatch.setenv("THAUM_HOME", str(tmp_path))
+    monkeypatch.setenv("THAUM_CONFIG", str(tmp_path / "missing.yaml"))
     r = runner.invoke(app, ["doctor"])
     assert r.exit_code == 0                       # doctor reports, does not crash
-    assert "ARCCODE_CONFIG points to missing file" in r.stdout
+    assert "THAUM_CONFIG points to missing file" in r.stdout
     assert "problem(s)" in r.stdout
 
 
 def test_doctor_reports_saved_profile(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_HOME", str(tmp_path))
+    monkeypatch.setenv("THAUM_HOME", str(tmp_path))
     runner.invoke(app, ["profile", "set", "p1", "-a", "researcher", "--activate"])
     r = runner.invoke(app, ["doctor"])
     assert "profiles: 1 saved, active: p1" in r.stdout

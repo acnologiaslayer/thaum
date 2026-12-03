@@ -5,8 +5,8 @@ models reject max_tokens), and message serialization for the tool loop.
 """
 import pytest
 
-from arccode.providers.base import Message, ToolCall
-from arccode.providers.openai_compat import OpenAICompatProvider, _msg, _wants_completion_tokens
+from thaum.providers.base import Message, ToolCall
+from thaum.providers.openai_compat import OpenAICompatProvider, _msg, _wants_completion_tokens
 
 
 class _FakeResp:

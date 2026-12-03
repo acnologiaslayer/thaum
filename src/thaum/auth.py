@@ -1,16 +1,16 @@
-"""OAuth 2.0 support for arccode.
+"""OAuth 2.0 support for thaum.
 
 Two flows:
   - Authorization Code + PKCE (RFC 7636) with a local loopback callback, for
     desktop use where a browser is available.
   - Device Authorization Grant (RFC 8628) for headless/SSH environments.
 
-Tokens are stored per-provider in ~/.arccode/credentials.json (0600) and are
+Tokens are stored per-provider in ~/.thaum/credentials.json (0600) and are
 transparently refreshed when expired. Providers use the bearer access token
 when no static API key is configured.
 
 Provider OAuth endpoints are declared in the model config (see config.py:
-OAUTH_PROVIDERS) or overridden via ~/.arccode/oauth.json.
+OAUTH_PROVIDERS) or overridden via ~/.thaum/oauth.json.
 """
 from __future__ import annotations
 
@@ -28,10 +28,12 @@ import webbrowser
 
 import httpx
 
+from . import paths as _paths
+
 # ---- storage ----------------------------------------------------------------
 
 def _home() -> pathlib.Path:
-    d = pathlib.Path(os.environ.get("ARCCODE_HOME", pathlib.Path.home() / ".arccode"))
+    d = _paths.home()
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -145,7 +147,7 @@ class _CallbackHandler(http.server.BaseHTTPRequestHandler):
         msg = ("Authentication complete. You can close this tab and return to the terminal."
                if ok else f"Authentication failed: {params.get('error', 'unknown error')}")
         self.wfile.write(f"<html><body style='font-family:sans-serif;padding:40px'>"
-                         f"<h2>arccode</h2><p>{msg}</p></body></html>".encode())
+                         f"<h2>thaum</h2><p>{msg}</p></body></html>".encode())
 
     def log_message(self, *a):  # silence
         pass
@@ -179,7 +181,7 @@ def login_auth_code(provider: OAuthProvider, *, port: int = 8765,
 
     _CallbackHandler.result = {}
     server = _run_callback_server(port)
-    print(f"Opening browser to authorize arccode with {provider.name}...")
+    print(f"Opening browser to authorize thaum with {provider.name}...")
     print(f"If it does not open, visit:\n  {auth_url}")
     if open_browser:
         try:
@@ -266,7 +268,7 @@ def login_device(provider: OAuthProvider, *, poll_timeout: int = 300) -> dict:
 def refresh_token(provider: OAuthProvider, token: dict) -> dict:
     rt = token.get("refresh_token")
     if not rt:
-        raise RuntimeError("no refresh_token available; re-run 'arccode auth login'")
+        raise RuntimeError("no refresh_token available; re-run 'thaum auth login'")
     data = {
         "grant_type": "refresh_token",
         "refresh_token": rt,
@@ -308,13 +310,13 @@ def get_access_token(provider_name: str, *, store: TokenStore | None = None) -> 
 
 
 ANTHROPIC_LOGIN_MESSAGE = (
-    "arccode can't sign in to a Claude account: Anthropic doesn't allow third-party "
+    "thaum can't sign in to a Claude account: Anthropic doesn't allow third-party "
     "tools to use Claude.ai logins or tokens. Two options:\n"
     "  1. API key: export ANTHROPIC_API_KEY=...  (platform.claude.com, billed per token)\n"
     "  2. Your Claude subscription through the official Claude Code CLI: install `claude`, "
     "run `claude` once to sign in there, then use the `claude` agent "
-    "(arccode run -a claude \"...\") or ARCCODE_ADVISOR=claude-code:opus. "
-    "arccode never sees that login.")
+    "(thaum run -a claude \"...\") or THAUM_ADVISOR=claude-code:opus. "
+    "thaum never sees that login.")
 
 
 def login(provider_name: str, *, device: bool = False,

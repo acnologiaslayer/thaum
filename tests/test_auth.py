@@ -13,8 +13,8 @@ import urllib.parse
 
 import pytest
 
-from arccode import auth
-from arccode.auth import (
+from thaum import auth
+from thaum.auth import (
     OAuthProvider,
     TokenStore,
     exchange_code,
@@ -230,14 +230,14 @@ def test_get_access_token_none_when_not_logged_in(tmp_path):
 # ---- credentials resolver: API key precedence, then OAuth bearer ----
 
 def test_resolver_prefers_api_key(monkeypatch):
-    from arccode import credentials
+    from thaum import credentials
     monkeypatch.setenv("OPENAI_API_KEY", "sk-static")
     secret, kind = credentials.resolve("openai")
     assert kind == "api_key" and secret == "sk-static"
 
 
 def test_resolver_falls_back_to_oauth(monkeypatch):
-    from arccode import credentials
+    from thaum import credentials
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setattr(credentials, "bearer_token",
                         lambda p: "oauth-token" if p == "openai" else None)
@@ -246,7 +246,7 @@ def test_resolver_falls_back_to_oauth(monkeypatch):
 
 
 def test_resolver_none_when_no_creds(monkeypatch):
-    from arccode import credentials
+    from thaum import credentials
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setattr(credentials, "bearer_token", lambda p: None)
     secret, kind = credentials.resolve("anthropic")
@@ -259,8 +259,8 @@ def test_provider_uses_bearer_when_oauth(monkeypatch):
     """The OpenAI-compat adapter must build its client with a Bearer header when
     credentials resolve to OAuth (no API key). Captures the header without a
     live call by stubbing the openai client constructor."""
-    from arccode import credentials
-    from arccode.providers.openai_compat import OpenAICompatProvider
+    from thaum import credentials
+    from thaum.providers.openai_compat import OpenAICompatProvider
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setattr(credentials, "bearer_token",
@@ -282,8 +282,8 @@ def test_provider_uses_bearer_when_oauth(monkeypatch):
 
 def test_anthropic_ignores_stored_oauth_token(monkeypatch):
     """Anthropic is API-key only: an old stored Claude.ai token is never used."""
-    from arccode import credentials
-    from arccode.providers.anthropic import AnthropicProvider
+    from thaum import credentials
+    from thaum.providers.anthropic import AnthropicProvider
 
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setattr(credentials, "bearer_token",
@@ -294,7 +294,7 @@ def test_anthropic_ignores_stored_oauth_token(monkeypatch):
 
 
 def test_anthropic_uses_api_key(monkeypatch):
-    from arccode.providers.anthropic import AnthropicProvider
+    from thaum.providers.anthropic import AnthropicProvider
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
     captured = {}
 
@@ -309,7 +309,7 @@ def test_anthropic_uses_api_key(monkeypatch):
 
 
 def test_login_refuses_claude_accounts(tmp_path):
-    from arccode import auth
+    from thaum import auth
     for name in ("anthropic", "claude"):
         with pytest.raises(ValueError, match="claude-code"):
             auth.login(name, store=auth.TokenStore(tmp_path / "c.json"))

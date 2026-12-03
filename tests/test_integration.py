@@ -2,20 +2,20 @@
 
 Only the LLM is substituted with a scripted FakeProvider. Everything else -
 the ReAct loop, tool schemas, tool execution, side effects, orchestrator spawn,
-hook firing, usage accounting - is real arccode code with real effects on disk.
+hook firing, usage accounting - is real thaum code with real effects on disk.
 """
 import pathlib
 
 import pytest
 
-from arccode import providers
-from arccode.agents import Agent, AgentSpec
-from arccode.hooks import HookManager
-from arccode.orchestrator import Orchestrator
-from arccode.providers.base import Completion, ToolCall
-from arccode.tools import Ctx
+from thaum import providers
+from thaum.agents import Agent, AgentSpec
+from thaum.hooks import HookManager
+from thaum.orchestrator import Orchestrator
+from thaum.providers.base import Completion, ToolCall
+from thaum.tools import Ctx
 
-PKG = pathlib.Path(__file__).resolve().parent.parent / "src" / "arccode"
+PKG = pathlib.Path(__file__).resolve().parent.parent / "src" / "thaum"
 
 
 class FakeProvider:
@@ -42,7 +42,7 @@ def patch_provider(monkeypatch):
         fake = FakeProvider(script)
         monkeypatch.setattr(providers, "get_provider", lambda model_id: fake)
         # runtime imports get_provider by name, patch there too
-        import arccode.agents.runtime as rt
+        import thaum.agents.runtime as rt
         monkeypatch.setattr(rt, "get_provider", lambda model_id: fake)
         return fake
     return _install
@@ -58,7 +58,7 @@ def test_real_loop_executes_tool_and_writes_file(patch_provider, tmp_path):
     target = tmp_path / "out.txt"
     fake = patch_provider([
         Completion("", [ToolCall("c1", "write_file",
-                   {"path": str(target), "content": "hello-arccode"})],
+                   {"path": str(target), "content": "hello-thaum"})],
                    {"in": 10, "out": 5}, "tool_use"),
         Completion("done: wrote the file", [], {"in": 8, "out": 4}, "stop"),
     ])
@@ -66,7 +66,7 @@ def test_real_loop_executes_tool_and_writes_file(patch_provider, tmp_path):
     ctx = _ctx(tmp_path)
     result = Agent(spec, ctx).run("write the file")
 
-    assert target.read_text() == "hello-arccode"        # real side effect
+    assert target.read_text() == "hello-thaum"        # real side effect
     assert "done" in result                              # final assistant text
     assert len(fake.calls) == 2                          # looped: tool turn + final
     assert "write_file" in fake.calls[0]["tool_names"]   # schema was sent
@@ -127,7 +127,7 @@ def test_provider_error_returns_gracefully(monkeypatch, tmp_path):
     class Boom:
         def complete(self, **kw):
             raise RuntimeError("410 Gone: model retired")
-    import arccode.agents.runtime as rt
+    import thaum.agents.runtime as rt
     monkeypatch.setattr(rt, "get_provider", lambda m: Boom())
     spec = AgentSpec("t", "s", model="workhorse")
     result = Agent(spec, _ctx(tmp_path)).run("go")

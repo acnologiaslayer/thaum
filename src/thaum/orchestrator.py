@@ -73,7 +73,7 @@ def _isolated(spec: AgentSpec, ctx):
         yield "[note: not a git repo, so this run is NOT isolated]\n\n"
         return
     root = top.stdout.strip()
-    path = tempfile.mkdtemp(prefix="arccode-wt-")
+    path = tempfile.mkdtemp(prefix="thaum-wt-")
     add = subprocess.run(["git", "-C", root, "worktree", "add", "--detach", path, "HEAD"],
                          capture_output=True, text=True, check=False)
     if add.returncode != 0:

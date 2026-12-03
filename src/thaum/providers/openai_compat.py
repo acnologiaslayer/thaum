@@ -41,7 +41,7 @@ class OpenAICompatProvider:
                 import openai
             except ImportError as e:
                 raise RuntimeError(
-                    "openai SDK not installed. Run: pip install 'arccode[openai]'"
+                    "openai SDK not installed. Run: pip install 'thaum[openai]'"
                 ) from e
             from ..credentials import resolve
             if self._explicit_key:
@@ -62,7 +62,7 @@ class OpenAICompatProvider:
                 raise RuntimeError(
                     f"No credentials for {self.provider}. Set the API key"
                     + (f" ({hint})" if hint else "")
-                    + f" or run 'arccode auth login {self.provider}'.")
+                    + f" or run 'thaum auth login {self.provider}'.")
             if kind == "oauth":
                 self._client = openai.OpenAI(
                     api_key="oauth", base_url=self.base_url,

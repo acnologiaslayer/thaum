@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "arccode"
+name = "thaum"
 version = "0.5.0"
 description = "A multi-provider agent harness CLI that routes work to the right model by complexity, cost, performance, and intent, and can spawn agents, import skills, and build new agents/skills."
 readme = "README.md"
@@ -33,15 +33,15 @@ dependencies = [
 dev = ["pytest>=8.0", "ruff>=0.6"]
 
 [project.urls]
-Homepage = "https://github.com/acnologiaslayer/arccode"
-Repository = "https://github.com/acnologiaslayer/arccode"
-Issues = "https://github.com/acnologiaslayer/arccode/issues"
+Homepage = "https://github.com/acnologiaslayer/thaum"
+Repository = "https://github.com/acnologiaslayer/thaum"
+Issues = "https://github.com/acnologiaslayer/thaum/issues"
 
 [project.scripts]
-arccode = "arccode.cli:app"
+thaum = "thaum.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/arccode"]
+packages = ["src/thaum"]
 
 [tool.ruff]
 line-length = 100

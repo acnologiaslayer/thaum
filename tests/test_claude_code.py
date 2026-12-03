@@ -1,4 +1,4 @@
-"""The claude-code runtime: arccode drives the user's own `claude` CLI.
+"""The claude-code runtime: thaum drives the user's own `claude` CLI.
 
 A fake `claude` executable stands in for Claude Code. It records exactly how it
 was called (argv, cwd, stdin, environment) and prints the JSON that
@@ -13,13 +13,13 @@ import sys
 
 import pytest
 
-from arccode import advisor as adv
-from arccode import claude_code as cc
-from arccode.agents import Agent, load_registry
-from arccode.config import resolve
-from arccode.tools import Ctx
+from thaum import advisor as adv
+from thaum import claude_code as cc
+from thaum.agents import Agent, load_registry
+from thaum.config import resolve
+from thaum.tools import Ctx
 
-PKG = pathlib.Path(__file__).resolve().parent.parent / "src" / "arccode"
+PKG = pathlib.Path(__file__).resolve().parent.parent / "src" / "thaum"
 
 FAKE = r'''#!{python}
 import json, os, sys
@@ -49,10 +49,10 @@ def fake_claude(tmp_path, monkeypatch):
     exe.write_text(FAKE.format(python=sys.executable))
     exe.chmod(0o755)
     log = tmp_path / "calls.jsonl"
-    monkeypatch.setenv("ARCCODE_CLAUDE_BIN", str(exe))
+    monkeypatch.setenv("THAUM_CLAUDE_BIN", str(exe))
     monkeypatch.setenv("FAKE_CLAUDE_LOG", str(log))
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-should-not-leak")
-    monkeypatch.delenv("ARCCODE_CLAUDE_CODE_USE_API_KEY", raising=False)
+    monkeypatch.delenv("THAUM_CLAUDE_CODE_USE_API_KEY", raising=False)
 
     def calls():
         return [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
@@ -93,7 +93,7 @@ def test_claude_agent_runs_cli_with_own_login(fake_claude, tmp_path, monkeypatch
     assert _flag(argv, "--model") == "sonnet"
     assert _flag(argv, "--permission-mode") == "dontAsk"  # nobody to approve prompts
     assert _flag(argv, "--max-turns") == "60"
-    assert "arccode handed you this task" in _flag(argv, "--append-system-prompt")
+    assert "thaum handed you this task" in _flag(argv, "--append-system-prompt")
     assert "--bare" not in argv  # bare mode would skip the user's own login
     assert argv[-1] == "add a hello file"
     assert call["cwd"] == str(repo)
@@ -109,7 +109,7 @@ def test_yes_flag_allows_edits(fake_claude, tmp_path):
 
 
 def test_api_key_passthrough_is_opt_in(fake_claude, tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_CLAUDE_CODE_USE_API_KEY", "1")
+    monkeypatch.setenv("THAUM_CLAUDE_CODE_USE_API_KEY", "1")
     Agent(_claude_agent(), Ctx(cwd=str(tmp_path))).run("x")
     assert fake_claude()[0]["has_api_key"] is True
 
@@ -127,7 +127,7 @@ def test_garbage_output_falls_back_to_text():
 
 
 def test_missing_binary_gives_install_hint(tmp_path, monkeypatch):
-    monkeypatch.setenv("ARCCODE_CLAUDE_BIN", "")
+    monkeypatch.setenv("THAUM_CLAUDE_BIN", "")
     monkeypatch.setenv("PATH", str(tmp_path))
     out = Agent(_claude_agent(), Ctx(cwd=str(tmp_path))).run("x")
     assert "Claude Code CLI not found" in out
@@ -145,7 +145,7 @@ def test_advisor_through_claude_code(fake_claude, tmp_path, monkeypatch):
     spec = adv.resolve_advisor(resolve("workhorse"), "claude-code:opus")
     assert spec.provider == "claude-code" and spec.tier == "frontier"
     ctx = Ctx(cwd=str(tmp_path))
-    from arccode.providers.base import Message
+    from thaum.providers.base import Message
     advice = adv.consult(spec, question="ok?", messages=[Message("user", "migrate db")],
                          ctx=ctx, reason="agent asked")
     assert advice.verdict == "revise" and "migration order" in advice.text
@@ -165,8 +165,8 @@ def test_claude_code_advisor_pairing():
 
 
 def test_cli_dry_run_for_claude_agent(fake_claude):
-    env = dict(os.environ, ARCCODE_NO_AUTODETECT="1")
-    out = subprocess.run([sys.executable, "-m", "arccode.cli", "run", "do it", "-a", "claude",
+    env = dict(os.environ, THAUM_NO_AUTODETECT="1")
+    out = subprocess.run([sys.executable, "-m", "thaum.cli", "run", "do it", "-a", "claude",
                           "--dry-run", "--json"], capture_output=True, text=True, env=env,
                          check=False)
     plan = json.loads(out.stdout)

@@ -7,10 +7,10 @@ whole transcript and returns a verdict plus short guidance. The advisor never
 calls tools and never writes code; the executor applies its advice.
 
 Configuration (all optional, advisor is OFF by default):
-  ARCCODE_ADVISOR        catalog key / model id, ``auto`` (best usable model in
+  THAUM_ADVISOR        catalog key / model id, ``auto`` (best usable model in
                          the frontier tier), ``tier:<name>``, or ``off``
-  ARCCODE_ADVISOR_MAX    max advisor calls per agent run (default 3)
-  ARCCODE_MAX_SAME_FAILURE  identical failures before the agent is told to stop
+  THAUM_ADVISOR_MAX    max advisor calls per agent run (default 3)
+  THAUM_MAX_SAME_FAILURE  identical failures before the agent is told to stop
                          (default 3; the advisor is consulted at 2)
 
 Pairing rule: an advisor must sit in the same tier as the executor or a higher
@@ -63,20 +63,20 @@ class Advice:
 
 
 def setting() -> str | None:
-    val = os.environ.get("ARCCODE_ADVISOR", "").strip()
+    val = os.environ.get("THAUM_ADVISOR", "").strip()
     return None if val.lower() in _OFF else val
 
 
 def max_calls() -> int:
     try:
-        return max(0, int(os.environ.get("ARCCODE_ADVISOR_MAX", "3")))
+        return max(0, int(os.environ.get("THAUM_ADVISOR_MAX", "3")))
     except ValueError:
         return 3
 
 
 def max_same_failure() -> int:
     try:
-        return max(2, int(os.environ.get("ARCCODE_MAX_SAME_FAILURE", "3")))
+        return max(2, int(os.environ.get("THAUM_MAX_SAME_FAILURE", "3")))
     except ValueError:
         return 3
 

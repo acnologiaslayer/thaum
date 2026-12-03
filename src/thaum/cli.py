@@ -1,4 +1,4 @@
-"""arccode CLI."""
+"""thaum CLI."""
 from __future__ import annotations
 
 import os
@@ -9,11 +9,12 @@ from rich.table import Table
 from rich.theme import Theme
 
 from . import __version__
+from . import paths as _paths
 from .app import App
 from .config import MODELS
 from .router import route
 
-# arccode red & black brand theme for the CLI.
+# thaum red & black brand theme for the CLI.
 ARC_THEME = Theme({
     "arc.accent": "bold red",
     "arc.accent2": "bright_red",
@@ -29,17 +30,17 @@ ARC_THEME = Theme({
     "table.header": "bold red",
 })
 
-app = typer.Typer(add_completion=False, help="arccode - multi-provider agent harness CLI",
+app = typer.Typer(add_completion=False, help="thaum - multi-provider agent harness CLI",
                   invoke_without_command=True)
 console = Console(theme=ARC_THEME)
 # Separate stderr console so hints don't pollute redirected stdout (e.g. when a
-# user does `arccode completion bash > file`).
+# user does `thaum completion bash > file`).
 console_err = Console(theme=ARC_THEME, stderr=True)
 
 # We keep Typer's auto-added `--install-completion/--show-completion` options off
 # (add_completion=False) for a clean help screen, but still register the shell
 # completion classes so runtime <Tab> completion works once the user installs a
-# script via `arccode completion`.
+# script via `thaum completion`.
 try:
     from typer._completion_classes import completion_init as _completion_init
     _completion_init()
@@ -58,7 +59,7 @@ def _complete_agents(incomplete: str):
 
         from .agents import load_registry
         default = pathlib.Path(__file__).resolve().parent / "agents" / "registry"
-        agents_dir = os.environ.get("ARCCODE_AGENTS_DIR") or str(default)
+        agents_dir = os.environ.get("THAUM_AGENTS_DIR") or str(default)
         reg = load_registry(pathlib.Path(agents_dir).expanduser())
         for name, spec in sorted(reg.items()):
             if name.startswith(incomplete):
@@ -110,15 +111,15 @@ def _root(ctx: typer.Context):
     status = (f"[arc.ok]{len(conn)} service(s) connected[/arc.ok]: {', '.join(conn)}"
               if conn else "[arc.warn]no services connected[/arc.warn] - start Ollama or set a key")
     body = (
-        f"[arc.accent2]arccode[/arc.accent2] [arc.muted]v{__version__}[/arc.muted] "
+        f"[arc.accent2]thaum[/arc.accent2] [arc.muted]v{__version__}[/arc.muted] "
         f"- route each task to the right model\n\n"
         f"{status}\n\n"
         "[bold]Try:[/bold]\n"
-        "  arccode run [arc.accent2]\"summarize this project\"[/arc.accent2]   run a task\n"
-        "  arccode chat                            interactive session\n"
-        "  arccode providers                       see connected AI services\n"
-        "  arccode agents                          list your specialist agents\n"
-        "  arccode --help                          all commands"
+        "  thaum run [arc.accent2]\"summarize this project\"[/arc.accent2]   run a task\n"
+        "  thaum chat                            interactive session\n"
+        "  thaum providers                       see connected AI services\n"
+        "  thaum agents                          list your specialist agents\n"
+        "  thaum --help                          all commands"
     )
     console.print(Panel(body, border_style="red", title="[bold red]welcome[/bold red]",
                         title_align="left", padding=(1, 2)))
@@ -148,25 +149,25 @@ def _activate_profile(name: str | None):
         prof = ProfileStore.load().get(name)
         if prof is None:
             console.print(f"[arc.err]Unknown profile '{name}'.[/arc.err] "
-                          "See [arc.accent2]arccode profile list[/arc.accent2].")
+                          "See [arc.accent2]thaum profile list[/arc.accent2].")
             raise typer.Exit(1)
     else:
         prof = resolve_active()
     if prof:
         apply_env(prof)
-        _config.reload()  # ARCCODE_CONFIG / keys from the profile take effect
+        _config.reload()  # THAUM_CONFIG / keys from the profile take effect
     return prof
 
 
 def _apply_advisor(advisor: str | None) -> None:
-    """--advisor sets ARCCODE_ADVISOR for this process (beats a profile's env)."""
+    """--advisor sets THAUM_ADVISOR for this process (beats a profile's env)."""
     if advisor is None:
         return
     import os
 
     from . import advisor as _adv
     from .config import resolve as _resolve_model
-    os.environ["ARCCODE_ADVISOR"] = advisor
+    os.environ["THAUM_ADVISOR"] = advisor
     val = _adv.setting()
     if val and val.startswith("claude-code:"):
         from .claude_code import binary, install_hint
@@ -183,7 +184,7 @@ def _apply_advisor(advisor: str | None) -> None:
                 _resolve_model(val)
         except KeyError as e:
             console.print(f"[arc.err]Unknown advisor {advisor!r}: {e}[/arc.err] "
-                          "Use a model from [arc.accent2]arccode models[/arc.accent2], "
+                          "Use a model from [arc.accent2]thaum models[/arc.accent2], "
                           "auto, tier:<name>, or off.")
             raise typer.Exit(1)
 
@@ -240,7 +241,7 @@ def run(
             _resolve_model(model)
         except KeyError:
             console.print(f"[arc.err]Unknown model '{model}'.[/arc.err] "
-                          "See available models with [arc.accent2]arccode models[/arc.accent2].")
+                          "See available models with [arc.accent2]thaum models[/arc.accent2].")
             raise typer.Exit(1)
     if dry_run:
         _dry_run(task, agent=agent, model=model, cwd=cwd, no_mcp=no_mcp,
@@ -362,7 +363,7 @@ def _dry_run(task, *, agent, model, cwd, no_mcp, profile, as_json):
     spec = app_obj.orchestrator.get(agent)
     if not spec:
         console.print(f"[arc.err]Unknown agent '{agent}'.[/arc.err] "
-                      "See [arc.accent2]arccode agents[/arc.accent2].")
+                      "See [arc.accent2]thaum agents[/arc.accent2].")
         raise typer.Exit(1)
 
     if spec.runtime == "claude-code":
@@ -489,7 +490,7 @@ def chat(
             pass
         mtxt = model or "auto"
         console.print(Panel(
-            f"[arc.accent2]arccode chat[/arc.accent2] [arc.muted]v{__version__}[/arc.muted]\n"
+            f"[arc.accent2]thaum chat[/arc.accent2] [arc.muted]v{__version__}[/arc.muted]\n"
             f"agent [arc.accent2]{agent}[/arc.accent2] · model [arc.accent2]{mtxt}[/arc.accent2]"
             f" · services: {', '.join(conn) or 'none'}\n"
             "[arc.muted]/help for commands · /exit to quit[/arc.muted]",
@@ -654,7 +655,7 @@ def mcp(cwd: str = typer.Option(".", "--cwd")):
     a = App(cwd=cwd, enable_mcp=True)
     clients = getattr(a, "mcp_clients", {})
     if not clients:
-        console.print("(no MCP servers connected; configure ~/.arccode/mcp.json)")
+        console.print("(no MCP servers connected; configure ~/.thaum/mcp.json)")
         return
     for name, client in clients.items():
         console.print(f"[bold]{name}[/bold]: {[t['name'] for t in client.tools]}")
@@ -681,7 +682,7 @@ def doctor():
             n_bad += 1
         lines.append((mark, text))
 
-    home = pathlib.Path(os.environ.get("ARCCODE_HOME", pathlib.Path.home() / ".arccode"))
+    home = _paths.home()
 
     # --- environment -------------------------------------------------------
     v = _sys.version_info
@@ -689,10 +690,10 @@ def doctor():
     add(ok if pyok else bad,
         f"Python {v.major}.{v.minor}.{v.micro}" + ("" if pyok else " (need 3.10+)"))
 
-    on_path = shutil.which("arccode")
+    on_path = shutil.which("thaum")
     add(ok if on_path else warn,
-        f"arccode on PATH: {on_path}" if on_path else
-        "arccode not on PATH (add ~/.local/bin to PATH)")
+        f"thaum on PATH: {on_path}" if on_path else
+        "thaum not on PATH (add ~/.local/bin to PATH)")
     add(ok, f"version {__version__}")
 
     # provider SDKs importable
@@ -726,19 +727,19 @@ def doctor():
     except Exception as e:  # noqa: BLE001
         add(bad, f"catalog load failed: {e}")
 
-    # ARCCODE_CONFIG override, if set, must exist and parse
-    cfg = os.environ.get("ARCCODE_CONFIG")
+    # THAUM_CONFIG override, if set, must exist and parse
+    cfg = os.environ.get("THAUM_CONFIG")
     if cfg:
         cpath = pathlib.Path(cfg).expanduser()
         if not cpath.exists():
-            add(bad, f"ARCCODE_CONFIG points to missing file: {cfg}")
+            add(bad, f"THAUM_CONFIG points to missing file: {cfg}")
         else:
             try:
                 import yaml
                 yaml.safe_load(cpath.read_text())
-                add(ok, f"ARCCODE_CONFIG valid: {cfg}")
+                add(ok, f"THAUM_CONFIG valid: {cfg}")
             except Exception as e:  # noqa: BLE001
-                add(bad, f"ARCCODE_CONFIG invalid YAML: {e}")
+                add(bad, f"THAUM_CONFIG invalid YAML: {e}")
 
     # --- claude code (optional runtime) --------------------------------------
     from . import claude_code as _cc
@@ -747,6 +748,10 @@ def doctor():
                 "advisor claude-code:<model>)")
     else:
         add(warn, "claude code: not installed (optional; needed for the 'claude' agent)")
+
+    # --- leftovers from the old name (arccode) --------------------------------
+    for note in _paths.legacy_leftovers():
+        add(warn, f"renamed from arccode: {note}")
 
     # --- profiles ----------------------------------------------------------
     try:
@@ -811,7 +816,7 @@ def doctor():
         add(ok, "sessions: 0 saved")
 
     # --- render ------------------------------------------------------------
-    table = _table("arccode doctor")
+    table = _table("thaum doctor")
     table.add_column("")
     table.add_column("check")
     for mark, text in lines:
@@ -820,13 +825,13 @@ def doctor():
 
     if n_bad:
         console.print(f"[arc.err]{n_bad} problem(s), {n_warn} warning(s).[/arc.err] "
-                      "Fix the ✗ items above, then re-run `arccode doctor`.")
+                      "Fix the ✗ items above, then re-run `thaum doctor`.")
     elif n_warn:
         console.print(f"[arc.warn]{n_warn} warning(s), nothing blocking.[/arc.warn] "
-                      "arccode should work; address ! items for the best experience.")
+                      "thaum should work; address ! items for the best experience.")
     else:
         console.print("[arc.ok]All checks passed. Ready to go.[/arc.ok] "
-                      "Try: arccode run \"summarize this project\"")
+                      "Try: thaum run \"summarize this project\"")
 
 
 @app.command()
@@ -872,12 +877,13 @@ def providers():
 def version():
     """Print version."""
     banner = r"""
-  __ _ _ __ ___ ___ ___   __| | ___
- / _` | '__/ __/ __/ _ \ / _` |/ _ \
-| (_| | | | (_| (_| (_) | (_| |  __/
- \__,_|_|  \___\___\___/ \__,_|\___|"""
+ _   _
+| |_| |__   __ _ _   _ _ __ ___
+| __| '_ \ / _` | | | | '_ ` _ \
+| |_| | | | (_| | |_| | | | | | |
+ \__|_| |_|\__,_|\__,_|_| |_| |_|"""
     console.print(f"[arc.accent]{banner}[/arc.accent]")
-    console.print(f"  [arc.accent2]arccode[/arc.accent2] [arc.muted]v{__version__} - "
+    console.print(f"  [arc.accent2]thaum[/arc.accent2] [arc.muted]v{__version__} - "
                   f"multi-provider agent harness[/arc.muted]\n")
 
 
@@ -897,7 +903,7 @@ def profile_list():
     store = ProfileStore.load()
     if not store.profiles:
         console.print("(no profiles) create one with "
-                      "[arc.accent2]arccode profile set <name> ...[/arc.accent2]")
+                      "[arc.accent2]thaum profile set <name> ...[/arc.accent2]")
         return
     table = _table("profiles")
     for col in ("", "name", "agent", "model", "yes", "env"):
@@ -937,7 +943,7 @@ def profile_set(
         help="Auto-approve danger tools for this profile."),
     max_steps: int = typer.Option(None, "--max-steps"),
     env: list[str] = typer.Option(None, "--env", "-e",  # noqa: B008
-        help="Env var as KEY=VALUE (repeatable). E.g. -e ARCCODE_CONFIG=~/work.yaml"),
+        help="Env var as KEY=VALUE (repeatable). E.g. -e THAUM_CONFIG=~/work.yaml"),
     activate: bool = typer.Option(False, "--activate",
         help="Also make this the active profile."),
 ):
@@ -1010,7 +1016,7 @@ def completion(
     install: bool = typer.Option(False, "--install",
         help="Append the loader line to your shell rc file."),
 ):
-    """Set up shell tab-completion for arccode (agents, models, commands, flags).
+    """Set up shell tab-completion for thaum (agents, models, commands, flags).
 
     Without --install this prints the completion script; pipe it to a file. With
     --install it wires the loader into your shell rc so completion just works.
@@ -1027,7 +1033,7 @@ def completion(
     try:
         from typer._completion_shared import get_completion_script
         script = get_completion_script(
-            prog_name="arccode", complete_var="_ARCCODE_COMPLETE", shell=sh)
+            prog_name="thaum", complete_var="_THAUM_COMPLETE", shell=sh)
     except Exception:  # noqa: BLE001
         script = ""
 
@@ -1038,7 +1044,7 @@ def completion(
         raise typer.Exit(0)
 
     if not install:
-        # Print raw script for redirection: `arccode completion bash > file`.
+        # Print raw script for redirection: `thaum completion bash > file`.
         print(script)
         console_err.print("\n[arc.muted]Save it and source it, e.g.:[/arc.muted]")
         _print_completion_hint(sh)
@@ -1046,14 +1052,14 @@ def completion(
 
     # --install: write the script where the shell will load it.
     if sh == "fish":
-        dest = pathlib.Path.home() / ".config" / "fish" / "completions" / "arccode.fish"
+        dest = pathlib.Path.home() / ".config" / "fish" / "completions" / "thaum.fish"
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(script)
         console.print(f"[arc.ok]✓ installed[/arc.ok] completion into {dest}")
         console.print("[arc.muted]Restart fish (it auto-loads this file).[/arc.muted]")
         return
 
-    cfg = pathlib.Path.home() / ".arccode"
+    cfg = _paths.home()
     cfg.mkdir(parents=True, exist_ok=True)
     script_path = cfg / f"completion.{sh}"
     script_path.write_text(script)
@@ -1065,20 +1071,20 @@ def completion(
         console.print(f"[arc.ok]already installed[/arc.ok] in {rc}")
     else:
         with rc.open("a") as f:
-            f.write(f"\n# arccode shell completion\n{loader}\n")
+            f.write(f"\n# thaum shell completion\n{loader}\n")
         console.print(f"[arc.ok]✓ installed[/arc.ok] completion into {rc}")
     console.print(f"[arc.muted]Restart your shell or run: source {rc}[/arc.muted]")
 
 
 def _print_completion_hint(sh: str):
     if sh == "fish":
-        console_err.print("[arc.accent2]  arccode completion fish "
-                          "> ~/.config/fish/completions/arccode.fish[/arc.accent2]")
+        console_err.print("[arc.accent2]  thaum completion fish "
+                          "> ~/.config/fish/completions/thaum.fish[/arc.accent2]")
     else:
         rc = "~/.bashrc" if sh == "bash" else "~/.zshrc"
-        console_err.print(f"[arc.accent2]  arccode completion {sh} --install[/arc.accent2]"
-                          f"[arc.muted]  (or: arccode completion {sh} > ~/.arccode/completion.{sh} "
-                          f"&& echo 'source ~/.arccode/completion.{sh}' >> {rc})[/arc.muted]")
+        console_err.print(f"[arc.accent2]  thaum completion {sh} --install[/arc.accent2]"
+                          f"[arc.muted]  (or: thaum completion {sh} > ~/.thaum/completion.{sh} "
+                          f"&& echo 'source ~/.thaum/completion.{sh}' >> {rc})[/arc.muted]")
 
 
 @auth_app.command("login")

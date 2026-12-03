@@ -5,9 +5,9 @@ import time
 
 import pytest
 
-from arccode import resilience
-from arccode.resilience import RetryPolicy, complete_resilient, is_transient
-from arccode.providers.base import Completion
+from thaum import resilience
+from thaum.resilience import RetryPolicy, complete_resilient, is_transient
+from thaum.providers.base import Completion
 
 
 class _Err(Exception):
@@ -114,10 +114,10 @@ def test_retry_after_header_respected(monkeypatch):
 
 
 def test_friendly_error_messages():
-    from arccode.agents.runtime import _friendly_error
+    from thaum.agents.runtime import _friendly_error
     class E(Exception):
         status_code = 429
     assert "Rate limited" in _friendly_error("openai:gpt-4o", E(), "429 rate_limit")
     assert "Authentication failed" in _friendly_error("openai:gpt-4o", Exception("401 unauthorized"), "401")
     assert "Network problem" in _friendly_error("openai:gpt-4o", Exception("connection timed out"), "timeout")
-    assert "arccode doctor" in _friendly_error("openai:gpt-4o", Exception("weird"), "weird 500")
+    assert "thaum doctor" in _friendly_error("openai:gpt-4o", Exception("weird"), "weird 500")

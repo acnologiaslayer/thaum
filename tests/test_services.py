@@ -5,7 +5,7 @@ it is deterministic and needs no network.
 """
 import importlib
 
-from arccode import services
+from thaum import services
 
 
 def test_registry_has_free_services():
@@ -60,10 +60,10 @@ def test_api_key_precedence(monkeypatch):
 
 def test_dynamic_catalog_build(monkeypatch):
     """With a key set and autodetect on, the catalog contains that provider's seeds."""
-    monkeypatch.delenv("ARCCODE_NO_AUTODETECT", raising=False)
+    monkeypatch.delenv("THAUM_NO_AUTODETECT", raising=False)
     monkeypatch.setenv("GROQ_API_KEY", "gsk-test")
     monkeypatch.setattr(services, "_ollama_up", lambda timeout=1.0: [])
-    from arccode import config
+    from thaum import config
     importlib.reload(config)
     models = config.load_models()
     groq_models = [k for k in models if k.startswith("groq/")]
@@ -71,19 +71,19 @@ def test_dynamic_catalog_build(monkeypatch):
     # embedding models are filtered from dynamic (ollama) discovery
     assert not any("embed" in k for k in models)
     # restore deterministic catalog for the rest of the suite
-    monkeypatch.setenv("ARCCODE_NO_AUTODETECT", "1")
+    monkeypatch.setenv("THAUM_NO_AUTODETECT", "1")
     importlib.reload(config)
 
 
 def test_embedding_filter():
-    from arccode import config
+    from thaum import config
     assert config._is_embedding_model("nomic-embed-text:latest")
     assert config._is_embedding_model("bge-large")
     assert not config._is_embedding_model("qwen2.5-coder")
 
 
 def test_openai_compat_resolves_service_endpoint():
-    from arccode.providers.openai_compat import _service_endpoint
+    from thaum.providers.openai_compat import _service_endpoint
     base, envs = _service_endpoint("groq")
     assert base == "https://api.groq.com/openai/v1"
     assert "GROQ_API_KEY" in envs
@@ -95,17 +95,17 @@ def test_router_prefers_usable_provider(monkeypatch):
     """With autodetect on and only one provider's key set, routing must pick a
     usable model even if a higher-scoring one is unauthenticated."""
     import importlib
-    monkeypatch.delenv("ARCCODE_NO_AUTODETECT", raising=False)
+    monkeypatch.delenv("THAUM_NO_AUTODETECT", raising=False)
     monkeypatch.setenv("GROQ_API_KEY", "gsk-test")
     monkeypatch.setattr(services, "_ollama_up", lambda timeout=1.0: [])
-    import arccode.config as config
-    import arccode.router as router
+    import thaum.config as config
+    import thaum.router as router
     importlib.reload(config)
     importlib.reload(router)
     d = router.route("architect a distributed migration plan")
     # only groq is usable -> chosen model must be a groq model
     assert d.model.provider == "groq", d.model.id
     # restore
-    monkeypatch.setenv("ARCCODE_NO_AUTODETECT", "1")
+    monkeypatch.setenv("THAUM_NO_AUTODETECT", "1")
     importlib.reload(config)
     importlib.reload(router)

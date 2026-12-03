@@ -3,9 +3,9 @@ App.run session-backed loop (LLM stubbed) that persists and resumes history.
 """
 
 
-import arccode.agents.runtime as rt
-from arccode.providers.base import Completion, Message, ToolCall
-from arccode.session import Session, _dict_to_msg, _msg_to_dict, list_sessions
+import thaum.agents.runtime as rt
+from thaum.providers.base import Completion, Message, ToolCall
+from thaum.session import Session, _dict_to_msg, _msg_to_dict, list_sessions
 
 
 class FakeProvider:
@@ -26,7 +26,7 @@ def test_message_roundtrip_serialization():
 
 
 def test_session_save_and_load(tmp_path, monkeypatch):
-    monkeypatch.setattr("arccode.session.pathlib.Path.home", lambda: tmp_path)
+    monkeypatch.setattr("thaum.session.pathlib.Path.home", lambda: tmp_path)
     s = Session.create("coordinator")
     s.messages = [Message("user", "hello"), Message("assistant", "hi there")]
     s.usage = {"in": 5, "out": 3, "usd": 0.01}
@@ -42,10 +42,10 @@ def test_session_save_and_load(tmp_path, monkeypatch):
 
 def test_app_run_persists_and_resumes(tmp_path, monkeypatch):
     # isolate the sessions dir under tmp
-    monkeypatch.setattr("arccode.session.pathlib.Path.home", lambda: tmp_path)
+    monkeypatch.setattr("thaum.session.pathlib.Path.home", lambda: tmp_path)
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
 
-    from arccode.app import App
+    from thaum.app import App
 
     # First turn: assistant answers plainly (no tools).
     fake1 = FakeProvider([Completion("first answer", [], {"in": 4, "out": 2}, "stop")])

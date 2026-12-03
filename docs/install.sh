@@ -1,20 +1,20 @@
 #!/bin/sh
-# arccode installer - curl -fsSL https://acnologiaslayer.github.io/arccode/install.sh | sh
+# thaum installer - curl -fsSL https://acnologiaslayer.github.io/thaum/install.sh | sh
 #
-# Installs the arccode CLI. Prefers pipx (isolated), falls back to an isolated venv.
+# Installs the thaum CLI. Prefers pipx (isolated), falls back to an isolated venv.
 # By default installs the latest release from PyPI. Env overrides:
-#   ARCCODE_SOURCE=pypi|git    install source (default: pypi)
-#   ARCCODE_REF=<git ref>      with ARCCODE_SOURCE=git, a branch/tag (default: master)
-#   ARCCODE_METHOD=pipx|venv|pip   force an install method
+#   THAUM_SOURCE=pypi|git    install source (default: pypi)
+#   THAUM_REF=<git ref>      with THAUM_SOURCE=git, a branch/tag (default: master)
+#   THAUM_METHOD=pipx|venv|pip   force an install method
 set -eu
 
-REPO="acnologiaslayer/arccode"
-SOURCE="${ARCCODE_SOURCE:-pypi}"
-REF="${ARCCODE_REF:-master}"
+REPO="acnologiaslayer/thaum"
+SOURCE="${THAUM_SOURCE:-pypi}"
+REF="${THAUM_REF:-master}"
 if [ "$SOURCE" = "git" ]; then
   SPEC="git+https://github.com/${REPO}@${REF}"
 else
-  SPEC="arccode"
+  SPEC="thaum"
 fi
 
 # ---- pretty output ----
@@ -28,7 +28,7 @@ info() { printf "%s\n" "${C}==>${N} $*"; }
 warn() { printf "%s\n" "${Y}warning:${N} $*" >&2; }
 err()  { printf "%s\n" "${R}error:${N} $*" >&2; exit 1; }
 
-printf "%s\n" "${B}arccode installer${N}"
+printf "%s\n" "${B}thaum installer${N}"
 
 # ---- find a python >= 3.10 ----
 PY=""
@@ -43,7 +43,7 @@ done
 info "using $($PY --version 2>&1) at $(command -v "$PY")"
 
 # ---- choose method ----
-METHOD="${ARCCODE_METHOD:-}"
+METHOD="${THAUM_METHOD:-}"
 if [ -z "$METHOD" ]; then
   if command -v pipx >/dev/null 2>&1; then
     METHOD="pipx"
@@ -52,7 +52,7 @@ if [ -z "$METHOD" ]; then
   fi
 fi
 
-VENV_DIR="${ARCCODE_HOME:-$HOME/.arccode}/venv"
+VENV_DIR="${THAUM_HOME:-$HOME/.thaum}/venv"
 BIN_DIR="$HOME/.local/bin"
 
 install_pipx() {
@@ -70,8 +70,8 @@ install_venv() {
   "$VENV_DIR/bin/python" -m pip install --upgrade pip >/dev/null 2>&1 || true
   "$VENV_DIR/bin/pip" install --upgrade "$SPEC" || err "install into venv failed"
   mkdir -p "$BIN_DIR"
-  ln -sf "$VENV_DIR/bin/arccode" "$BIN_DIR/arccode"
-  info "linked $BIN_DIR/arccode -> $VENV_DIR/bin/arccode"
+  ln -sf "$VENV_DIR/bin/thaum" "$BIN_DIR/thaum"
+  info "linked $BIN_DIR/thaum -> $VENV_DIR/bin/thaum"
 }
 
 install_pip() {
@@ -86,24 +86,24 @@ case "$METHOD" in
   pipx) install_pipx ;;
   venv) install_venv ;;
   pip)  install_pip ;;
-  *)    err "unknown ARCCODE_METHOD=$METHOD (use pipx, venv, or pip)" ;;
+  *)    err "unknown THAUM_METHOD=$METHOD (use pipx, venv, or pip)" ;;
 esac
 
 # ---- locate the installed binary + PATH hint ----
 BIN=""
-if command -v arccode >/dev/null 2>&1; then
-  BIN="$(command -v arccode)"
+if command -v thaum >/dev/null 2>&1; then
+  BIN="$(command -v thaum)"
 else
   USER_BASE="$("$PY" -m site --user-base 2>/dev/null || echo "$HOME/.local")"
-  for p in "$USER_BASE/bin/arccode" "$HOME/.local/bin/arccode"; do
+  for p in "$USER_BASE/bin/thaum" "$HOME/.local/bin/thaum"; do
     [ -x "$p" ] && BIN="$p" && break
   done
 fi
 
 printf "\n"
-if [ -n "$BIN" ] && command -v arccode >/dev/null 2>&1; then
+if [ -n "$BIN" ] && command -v thaum >/dev/null 2>&1; then
   info "${G}installed${N}: $BIN"
-  arccode version 2>/dev/null || true
+  thaum version 2>/dev/null || true
 elif [ -n "$BIN" ]; then
   info "${G}installed${N}: $BIN"
   BIN_DIR="$(dirname "$BIN")"
@@ -111,11 +111,11 @@ elif [ -n "$BIN" ]; then
   printf "    %s\n" "export PATH=\"$BIN_DIR:\$PATH\""
   printf "  then restart your shell, or run pipx ensurepath.\n"
 else
-  err "installation finished but the arccode binary was not found on PATH."
+  err "installation finished but the thaum binary was not found on PATH."
 fi
 
 printf "\n%s\n" "${B}Next steps${N}"
 printf "  export ANTHROPIC_API_KEY=...   %s\n" "# or OPENAI_API_KEY, or run local with Ollama"
-printf "  arccode run \"Summarize this repo\"\n"
-printf "  arccode --help\n"
+printf "  thaum run \"Summarize this repo\"\n"
+printf "  thaum --help\n"
 printf "\nDocs: https://github.com/%s\n" "$REPO"

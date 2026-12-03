@@ -1,7 +1,7 @@
 """Run tasks through the official Claude Code CLI (`claude -p`).
 
-This is how arccode uses a Claude subscription without breaking Anthropic's
-rules: arccode never signs in to a Claude account and never reads Claude
+This is how thaum uses a Claude subscription without breaking Anthropic's
+rules: thaum never signs in to a Claude account and never reads Claude
 tokens. It runs the unmodified `claude` program you installed, which uses
 whatever login *you* gave it (`claude` -> /login). Anthropic's terms allow an
 end user to sign in to the unmodified Claude Code binary with their own
@@ -11,15 +11,15 @@ Claude.ai credentials.
 Two uses:
   * agents with ``runtime: claude-code`` hand their whole task to Claude Code,
     which runs its own tools and agent loop (see agents/registry/claude.md);
-  * ``ARCCODE_ADVISOR=claude-code:opus`` runs the advisor through Claude Code
+  * ``THAUM_ADVISOR=claude-code:opus`` runs the advisor through Claude Code
     with every tool disabled, so it only reads and answers.
 
 Settings:
-  ARCCODE_CLAUDE_BIN               path to `claude` (default: found on PATH)
-  ARCCODE_CLAUDE_CODE_USE_API_KEY  set to 1 to let `claude` see ANTHROPIC_API_KEY.
+  THAUM_CLAUDE_BIN               path to `claude` (default: found on PATH)
+  THAUM_CLAUDE_CODE_USE_API_KEY  set to 1 to let `claude` see ANTHROPIC_API_KEY.
                                    By default it is removed from the child's
                                    environment so Claude Code uses your own login.
-  ARCCODE_CLAUDE_CODE_TIMEOUT      seconds before a run is stopped (default 1800)
+  THAUM_CLAUDE_CODE_TIMEOUT      seconds before a run is stopped (default 1800)
 """
 from __future__ import annotations
 
@@ -50,12 +50,12 @@ class Result:
 
 
 def binary() -> str | None:
-    return os.environ.get("ARCCODE_CLAUDE_BIN") or shutil.which("claude")
+    return os.environ.get("THAUM_CLAUDE_BIN") or shutil.which("claude")
 
 
 def install_hint() -> str:
     return ("Claude Code CLI not found. Install it (see code.claude.com/docs), run `claude` "
-            "once and sign in with your Claude account, or set ARCCODE_CLAUDE_BIN.")
+            "once and sign in with your Claude account, or set THAUM_CLAUDE_BIN.")
 
 
 def tier_for(model: str | None) -> str:
@@ -71,7 +71,7 @@ def spec_for(model: str) -> ModelSpec:
 
 def _env() -> dict:
     env = dict(os.environ)
-    if os.environ.get("ARCCODE_CLAUDE_CODE_USE_API_KEY") != "1":
+    if os.environ.get("THAUM_CLAUDE_CODE_USE_API_KEY") != "1":
         env.pop("ANTHROPIC_API_KEY", None)  # use the user's own Claude Code login
     return env
 
@@ -113,10 +113,10 @@ def run(prompt: str, *, cwd: str = ".", model: str | None = None,
     else:
         cmd.append(prompt)
 
-    limit = timeout or int(os.environ.get("ARCCODE_CLAUDE_CODE_TIMEOUT", "1800"))
+    limit = timeout or int(os.environ.get("THAUM_CLAUDE_CODE_TIMEOUT", "1800"))
     try:
         # With no stdin payload, give claude an empty, closed stdin so it never
-        # waits on arccode's own stdin (which may be a pipe that stays open).
+        # waits on thaum's own stdin (which may be a pipe that stays open).
         io = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
         proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
                               timeout=limit, env=_env(), check=False, **io)

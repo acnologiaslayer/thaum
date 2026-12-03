@@ -20,9 +20,9 @@ jobs:
         run: pip install .
       - name: Verify provider SDKs bundled + CLI runs
         run: |
-          python -c "import openai, anthropic, arccode"
-          arccode version
-          arccode whichmodel "fix a bug"
+          python -c "import openai, anthropic, thaum"
+          thaum version
+          thaum whichmodel "fix a bug"
       - name: Install dev extras and run tests
         run: |
           pip install '.[dev]'

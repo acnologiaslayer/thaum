@@ -1,18 +1,20 @@
-# arccode
+# thaum
 
-<img src="docs/logo-wordmark.svg" alt="arccode" height="44" />
+<img src="docs/logo-wordmark.svg" alt="thaum" height="44" />
 
-[![CI](https://github.com/acnologiaslayer/arccode/actions/workflows/ci.yml/badge.svg)](https://github.com/acnologiaslayer/arccode/actions/workflows/ci.yml)
-[![Release](https://github.com/acnologiaslayer/arccode/actions/workflows/release.yml/badge.svg)](https://github.com/acnologiaslayer/arccode/actions/workflows/release.yml)
-[![PyPI](https://img.shields.io/pypi/v/arccode)](https://pypi.org/project/arccode/)
+*Thaum*, from the Greek *thauma*, "wonder". Part of the Arcana suite. Formerly **arccode**.
+
+[![CI](https://github.com/acnologiaslayer/thaum/actions/workflows/ci.yml/badge.svg)](https://github.com/acnologiaslayer/thaum/actions/workflows/ci.yml)
+[![Release](https://github.com/acnologiaslayer/thaum/actions/workflows/release.yml/badge.svg)](https://github.com/acnologiaslayer/thaum/actions/workflows/release.yml)
+[![PyPI](https://img.shields.io/pypi/v/thaum)](https://pypi.org/project/thaum/)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Website: https://acnologiaslayer.github.io/arccode/** (also at http://arcma.dev/arccode/)
+**Website: https://acnologiaslayer.github.io/thaum/** (also at http://arcma.dev/thaum/)
 
 📖 **[Usage Guide](USAGE.md)** — command-by-command walkthrough, workflows, and recipes.
 
-A multi-provider agent harness, as a CLI. arccode routes each task to the right
+A multi-provider agent harness, as a CLI. thaum routes each task to the right
 model based on **complexity, cost, performance, and intent**, and can **spawn
 specialist agents, load/import skills, and build new agents and skills** at
 runtime.
@@ -61,46 +63,48 @@ flowchart TB
 From PyPI (recommended):
 
 ```bash
-pipx install arccode      # isolated global CLI
-pip install arccode       # into the current environment
+pipx install thaum      # isolated global CLI
+pip install thaum       # into the current environment
 ```
 
 Or one-line install (auto-detects pipx, else an isolated venv):
 
 ```bash
-curl -fsSL https://acnologiaslayer.github.io/arccode/install.sh | sh
+curl -fsSL https://acnologiaslayer.github.io/thaum/install.sh | sh
 ```
 
 Bleeding edge, straight from the repo:
 
 ```bash
-pipx install git+https://github.com/acnologiaslayer/arccode
+pipx install git+https://github.com/acnologiaslayer/thaum
 ```
 
 Uninstall:
 
 ```bash
-pipx uninstall arccode
+pipx uninstall thaum
 # or, if installed via the script:
-curl -fsSL https://acnologiaslayer.github.io/arccode/uninstall.sh | sh
+curl -fsSL https://acnologiaslayer.github.io/thaum/uninstall.sh | sh
 ```
 
 From a clone (for development):
 
 ```bash
-git clone https://github.com/acnologiaslayer/arccode && cd arccode
+git clone https://github.com/acnologiaslayer/thaum && cd thaum
 pip install -e .                 # provider SDKs (anthropic, openai) included
 pip install -e '.[dev]'          # + pytest/ruff for development
 ```
 
 > **Releasing:** tagging `v*` runs `.github/workflows/release.yml`, which builds
 > the wheel/sdist, publishes to PyPI via trusted publishing, and attaches the
-> artifacts to a GitHub Release. PyPI trusted publishing is configured for
-> `acnologiaslayer/arccode` (workflow `release.yml`, environment `pypi`).
+> artifacts to a GitHub Release. Trusted publishing needs a PyPI project named
+> `thaum` with a trusted publisher for `acnologiaslayer/thaum` (workflow
+> `release.yml`, environment `pypi`). Releases up to 0.5.0 were published as
+> `arccode`.
 
 ## Free AI services (auto-connect)
 
-arccode connects to **every free AI service it can find, automatically**. On
+thaum connects to **every free AI service it can find, automatically**. On
 each run it probes:
 
 - **Ollama** (local, no key) — discovers your installed models live.
@@ -110,10 +114,10 @@ each run it probes:
 - **OpenAI**, **Anthropic** — connected if their (paid) key is set.
 
 Detected models are added to the catalog, and the router uses them by fitness.
-Zero config: if Ollama is running or **any** key is set, arccode works.
+Zero config: if Ollama is running or **any** key is set, thaum works.
 
 ```bash
-arccode providers        # see what's connected + how to enable the rest
+thaum providers        # see what's connected + how to enable the rest
 ```
 
 Enable a free service by exporting its key (get one from the link `providers` prints):
@@ -127,28 +131,28 @@ export OPENROUTER_API_KEY=...  # openrouter.ai/keys  (has :free models)
 export GITHUB_MODELS_TOKEN=... # github.com/marketplace/models
 ```
 
-Disable auto-detection with `ARCCODE_NO_AUTODETECT=1` (falls back to the static
+Disable auto-detection with `THAUM_NO_AUTODETECT=1` (falls back to the static
 catalog).
 
 ## Authentication
 
-Beyond the auto-connect above, arccode accepts two credential types per
+Beyond the auto-connect above, thaum accepts two credential types per
 provider, checked in this order:
 
 1. **API key** (env var, always wins) — the service key vars above.
 2. **OAuth login** (OpenAI, GitHub and other providers that allow it):
 
 ```bash
-arccode auth login openai          # opens a browser, PKCE + local callback
-arccode auth login github --device # headless / SSH: device-code flow
-arccode auth status                # show which providers are logged in
-arccode auth logout openai
+thaum auth login openai          # opens a browser, PKCE + local callback
+thaum auth login github --device # headless / SSH: device-code flow
+thaum auth status                # show which providers are logged in
+thaum auth logout openai
 ```
 
-Tokens are stored in `~/.arccode/credentials.json` (mode 0600) and are
+Tokens are stored in `~/.thaum/credentials.json` (mode 0600) and are
 **refreshed automatically** when they expire. OAuth clients are issued by each
 provider, so set your `client_id` (and any endpoint overrides) in
-`~/.arccode/oauth.json`:
+`~/.thaum/oauth.json`:
 
 ```json
 {
@@ -169,64 +173,64 @@ callback, and the **Device Authorization Grant** (RFC 8628) for headless use.
 
 ### Claude (Anthropic)
 
-arccode doesn't sign in to Claude accounts: Anthropic doesn't allow third-party
+thaum doesn't sign in to Claude accounts: Anthropic doesn't allow third-party
 tools to use Claude.ai logins or tokens. Use either:
 
 - **An API key**: `export ANTHROPIC_API_KEY=...` (billed per token).
 - **Your Claude subscription, through Claude Code.** Install the official
-  `claude` CLI and sign in there once. arccode then runs that unmodified CLI
+  `claude` CLI and sign in there once. thaum then runs that unmodified CLI
   and never sees your login:
 
 ```bash
-arccode run -a claude "add input validation to the signup form"   # Claude Code does the task
-arccode run "..." --advisor claude-code:opus                        # Opus advisor via Claude Code
-arccode doctor                                                      # checks that `claude` is found
+thaum run -a claude "add input validation to the signup form"   # Claude Code does the task
+thaum run "..." --advisor claude-code:opus                        # Opus advisor via Claude Code
+thaum doctor                                                      # checks that `claude` is found
 ```
 
 The `claude` agent runs Claude Code's own tools and loop, so it acts like a
-specialist you hand a task to, not a model inside arccode's loop. It starts in
+specialist you hand a task to, not a model inside thaum's loop. It starts in
 `dontAsk` mode (anything needing approval is denied); pass `-y` for
-`acceptEdits`. By default arccode hides `ANTHROPIC_API_KEY` from Claude Code so
-your subscription login is used; set `ARCCODE_CLAUDE_CODE_USE_API_KEY=1` to
+`acceptEdits`. By default thaum hides `ANTHROPIC_API_KEY` from Claude Code so
+your subscription login is used; set `THAUM_CLAUDE_CODE_USE_API_KEY=1` to
 pass it through. Subscription limits assume ordinary individual use, so heavy
 automated loops can hit them.
 
 ## Usage
 
 ```bash
-arccode run "Add a --json flag to the export command and test it"
-arccode run "Design a rate limiter for 10k rps" --agent architect -v
-arccode run "Summarize every file in src/" --agent researcher
-arccode chat                       # interactive REPL
-arccode spawn debugger "pytest fails in test_auth" -v
+thaum run "Add a --json flag to the export command and test it"
+thaum run "Design a rate limiter for 10k rps" --agent architect -v
+thaum run "Summarize every file in src/" --agent researcher
+thaum chat                       # interactive REPL
+thaum spawn debugger "pytest fails in test_auth" -v
 
-arccode agents                     # list agents
-arccode skills                     # list skills
-arccode models                     # model catalog + pricing
-arccode whichmodel "refactor the distributed cache layer"   # explain routing
-arccode mcp                        # list connected MCP servers
+thaum agents                     # list agents
+thaum skills                     # list skills
+thaum models                     # model catalog + pricing
+thaum whichmodel "refactor the distributed cache layer"   # explain routing
+thaum mcp                        # list connected MCP servers
 ```
 
 Force a model, auto-approve tools, run non-interactively:
 
 ```bash
-arccode run "fix the failing build" -m workhorse -y
+thaum run "fix the failing build" -m workhorse -y
 ```
 
-Resumable sessions (history persists to `~/.arccode/sessions/<id>.json`):
+Resumable sessions (history persists to `~/.thaum/sessions/<id>.json`):
 
 ```bash
-arccode run "Start reviewing the auth module" -s new     # prints a session id
-arccode run "Now check the token refresh path" -s 20260809-...   # resumes
-arccode sessions                                          # list saved sessions
+thaum run "Start reviewing the auth module" -s new     # prints a session id
+thaum run "Now check the token refresh path" -s 20260809-...   # resumes
+thaum sessions                                          # list saved sessions
 ```
 
 ## Configuration
 
-- **Models**: edit `src/arccode/config.py`, or point `ARCCODE_CONFIG` at a YAML
+- **Models**: edit `src/thaum/config.py`, or point `THAUM_CONFIG` at a YAML
   file with a `models:` map to add/override entries.
-- **Agents**: drop a `.md` file in `src/arccode/agents/registry/` (or set
-  `ARCCODE_AGENTS_DIR`). Format:
+- **Agents**: drop a `.md` file in `src/thaum/agents/registry/` (or set
+  `THAUM_AGENTS_DIR`). Format:
 
   ```markdown
   ---
@@ -243,19 +247,19 @@ arccode sessions                                          # list saved sessions
 - **Skills**: create `skills/registry/<name>/SKILL.md` with `name` +
   `description` frontmatter and a body. Import external skills with the
   `import_skill` tool.
-- **MCP**: `~/.arccode/mcp.json`:
+- **MCP**: `~/.thaum/mcp.json`:
 
   ```json
   { "servers": { "fs": { "command": ["npx", "-y", "@modelcontextprotocol/server-filesystem", "."] } } }
   ```
 
-- **Hooks**: `~/.arccode/hooks.json` or `./.arccode/hooks.json`:
+- **Hooks**: `~/.thaum/hooks.json` or `./.thaum/hooks.json`:
 
   ```json
   { "PreToolUse": [{ "match": "bash", "command": "grep -q 'rm -rf' && exit 2 || exit 0" }] }
   ```
 
-- **Slash commands**: `./.arccode/commands/<name>.md`; body is a prompt template
+- **Slash commands**: `./.thaum/commands/<name>.md`; body is a prompt template
   with `$ARGUMENTS`.
 
 ## Routing policy
@@ -272,7 +276,7 @@ Complexity nudges the choice up a tier; explicit `--model` always wins.
 ## Architecture
 
 ```
-src/arccode/
+src/thaum/
   config.py          model catalog + pricing + weights
   router.py          intent/complexity -> model
   providers/         base + anthropic + openai_compat (openai/ollama/openrouter)
@@ -303,7 +307,7 @@ bundles the provider SDKs and that the CLI runs, across Python 3.10-3.12.
 
 ## Scope vs jcode / Claude Code
 
-arccode implements the core harness architecture those tools share, not their
+thaum implements the core harness architecture those tools share, not their
 full surface. **Present:** multi-provider routing, file-based agents + skills,
 spawn/orchestration, the tool suite above, an MCP stdio client, hooks,
 slash commands, and persistent resumable sessions. It is **resilient**: transient
@@ -315,7 +319,7 @@ Contributions welcome.
 
 ## Branding
 
-The arccode mark is a **routing hub** that fans out along an **arc** to three
+The thaum mark is a **routing hub** that fans out along an **arc** to three
 model-tier nodes, the visual of "route one task to the right model", rendered in
 the node-mesh style of the author's emblem. Theme is **red on black**.
 

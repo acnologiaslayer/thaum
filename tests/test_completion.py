@@ -7,7 +7,7 @@ import pathlib
 
 from typer.testing import CliRunner
 
-from arccode.cli import _complete_agents, _complete_models, app
+from thaum.cli import _complete_agents, _complete_models, app
 
 runner = CliRunner()
 
@@ -44,7 +44,7 @@ def test_completion_command_prints_script_for_bash():
     result = runner.invoke(app, ["completion", "bash"])
     assert result.exit_code == 0
     # Click/Typer bash completion scripts define this function.
-    assert "_arccode_completion" in result.stdout
+    assert "_thaum_completion" in result.stdout
 
 
 def test_completion_rejects_unknown_shell():
@@ -60,10 +60,10 @@ def test_completion_install_wires_loader_into_bashrc(tmp_path, monkeypatch):
     rc = tmp_path / ".bashrc"
     assert rc.exists()
     body = rc.read_text()
-    assert "arccode shell completion" in body
+    assert "thaum shell completion" in body
     assert "completion.bash" in body
     # the generated script itself was written out
-    assert (tmp_path / ".arccode" / "completion.bash").exists()
+    assert (tmp_path / ".thaum" / "completion.bash").exists()
 
     # running again is idempotent (no duplicate loader lines)
     result2 = runner.invoke(app, ["completion", "bash", "--install"])
@@ -76,5 +76,5 @@ def test_completion_install_fish_writes_completions_file(tmp_path, monkeypatch):
     monkeypatch.setattr(pathlib.Path, "home", lambda: tmp_path)
     result = runner.invoke(app, ["completion", "fish", "--install"])
     assert result.exit_code == 0
-    dest = tmp_path / ".config" / "fish" / "completions" / "arccode.fish"
+    dest = tmp_path / ".config" / "fish" / "completions" / "thaum.fish"
     assert dest.exists() and dest.read_text().strip()

@@ -1,8 +1,8 @@
 """Minimal MCP (Model Context Protocol) stdio client.
 
 Launches a server process, performs the JSON-RPC handshake, lists tools, and
-exposes them so they can be registered into arccode's tool registry.
-Config lives at ~/.arccode/mcp.json:  {"servers": {"name": {"command": [...],
+exposes them so they can be registered into thaum's tool registry.
+Config lives at ~/.thaum/mcp.json:  {"servers": {"name": {"command": [...],
 "env": {...}}}}
 """
 from __future__ import annotations
@@ -12,6 +12,8 @@ import os
 import pathlib
 import subprocess
 import threading
+
+from . import paths as _paths
 
 
 class MCPClient:
@@ -30,7 +32,7 @@ class MCPClient:
             stderr=subprocess.DEVNULL, text=True, env=self.env, bufsize=1)
         self._rpc("initialize", {
             "protocolVersion": "2024-11-05",
-            "capabilities": {}, "clientInfo": {"name": "arccode", "version": "0.1.0"}})
+            "capabilities": {}, "clientInfo": {"name": "thaum", "version": "0.1.0"}})
         self._notify("notifications/initialized", {})
         resp = self._rpc("tools/list", {})
         self.tools = (resp or {}).get("tools", [])
@@ -80,7 +82,7 @@ class MCPClient:
 
 
 def load_mcp_config(path: str | None = None) -> dict:
-    p = pathlib.Path(path or (pathlib.Path.home() / ".arccode" / "mcp.json"))
+    p = pathlib.Path(path or (_paths.home() / "mcp.json"))
     if not p.exists():
         return {"servers": {}}
     try:
@@ -105,7 +107,7 @@ def connect_all(config: dict) -> dict[str, MCPClient]:
 
 
 def register_mcp_tools(clients: dict[str, MCPClient]) -> None:
-    """Register each MCP tool into arccode's REGISTRY as 'mcp__<server>__<tool>'."""
+    """Register each MCP tool into thaum's REGISTRY as 'mcp__<server>__<tool>'."""
     from .tools.base import REGISTRY, Tool
 
     for server, client in clients.items():

@@ -1,7 +1,7 @@
 """Model catalog, pricing, and routing weights.
 
 Single source of truth the router reads. Costs are USD per 1M tokens.
-Edit this file (or point ARCCODE_CONFIG at a YAML override) to add models.
+Edit this file (or point THAUM_CONFIG at a YAML override) to add models.
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ ROUTE_WEIGHTS = {"capability": 0.45, "cost": 0.30, "latency": 0.25}
 
 # OAuth provider endpoints. client_id is intentionally blank by default: OAuth
 # clients are issued by each provider, so users set their own via
-# ~/.arccode/oauth.json or ARCCODE_<PROVIDER>_CLIENT_ID. These are the standard
+# ~/.thaum/oauth.json or THAUM_<PROVIDER>_CLIENT_ID. These are the standard
 # public endpoints; override token/auth URLs there too if a provider differs.
 OAUTH_PROVIDERS: dict[str, dict] = {
     "openai": {
@@ -89,9 +89,9 @@ def _models_from_services() -> dict[str, ModelSpec]:
     """Build catalog entries from every currently-connected service.
 
     Zero-config power: if Ollama is running or any provider key is set, those
-    models appear in the catalog automatically. Disable with ARCCODE_NO_AUTODETECT.
+    models appear in the catalog automatically. Disable with THAUM_NO_AUTODETECT.
     """
-    if os.environ.get("ARCCODE_NO_AUTODETECT"):
+    if os.environ.get("THAUM_NO_AUTODETECT"):
         return {}
     try:
         from .services import connected_services
@@ -125,7 +125,7 @@ def _models_from_services() -> dict[str, ModelSpec]:
 def load_models() -> dict[str, ModelSpec]:
     """Return the catalog: auto-detected services, then YAML override on top.
 
-    Auto-detected free/local models are the base. A YAML file at ARCCODE_CONFIG
+    Auto-detected free/local models are the base. A YAML file at THAUM_CONFIG
     adds or overrides entries and always wins. If nothing is detected and no
     override exists, fall back to the static DEFAULT_MODELS so the catalog is
     never empty.
@@ -134,7 +134,7 @@ def load_models() -> dict[str, ModelSpec]:
     if not models:
         models = dict(DEFAULT_MODELS)
 
-    path = os.environ.get("ARCCODE_CONFIG")
+    path = os.environ.get("THAUM_CONFIG")
     if path and os.path.exists(path):
         with open(path) as f:
             data = yaml.safe_load(f) or {}
@@ -154,7 +154,7 @@ MODELS_BY_ID = {m.id: m for m in MODELS.values()}
 def reload() -> dict[str, ModelSpec]:
     """Rebuild the catalog in place after the environment changes.
 
-    Profiles can set ARCCODE_CONFIG / provider keys *after* this module was first
+    Profiles can set THAUM_CONFIG / provider keys *after* this module was first
     imported; calling this refreshes MODELS/MODELS_BY_ID so those take effect.
     """
     global MODELS, MODELS_BY_ID

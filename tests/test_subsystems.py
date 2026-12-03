@@ -5,12 +5,12 @@ These exercise real code with real side effects (a real subprocess for MCP).
 import pathlib
 import sys
 
-from arccode.hooks import SlashCommands
-from arccode.memory import MemoryStore
-from arccode.skills import SkillRegistry
-from arccode.tools import REGISTRY, Ctx
+from thaum.hooks import SlashCommands
+from thaum.memory import MemoryStore
+from thaum.skills import SkillRegistry
+from thaum.tools import REGISTRY, Ctx
 
-PKG = pathlib.Path(__file__).resolve().parent.parent / "src" / "arccode"
+PKG = pathlib.Path(__file__).resolve().parent.parent / "src" / "thaum"
 STUB = pathlib.Path(__file__).resolve().parent / "mcp_stub.py"
 
 
@@ -22,7 +22,7 @@ def _ctx(tmp_path, **kw):
 # ---- MCP: real subprocess handshake + tools/list + tools/call ----
 
 def test_mcp_client_roundtrip():
-    from arccode.mcp import MCPClient
+    from thaum.mcp import MCPClient
     client = MCPClient("stub", [sys.executable, str(STUB)])
     client.start()
     try:
@@ -34,7 +34,7 @@ def test_mcp_client_roundtrip():
 
 
 def test_mcp_tools_register_into_registry():
-    from arccode.mcp import MCPClient, register_mcp_tools
+    from thaum.mcp import MCPClient, register_mcp_tools
     client = MCPClient("stub", [sys.executable, str(STUB)])
     client.start()
     try:
@@ -72,7 +72,7 @@ def test_memory_tools_via_ctx(tmp_path):
 # ---- Slash commands ----
 
 def test_slash_command_expand(tmp_path, monkeypatch):
-    cmd_dir = tmp_path / ".arccode" / "commands"
+    cmd_dir = tmp_path / ".thaum" / "commands"
     cmd_dir.mkdir(parents=True)
     (cmd_dir / "review.md").write_text("Please review $ARGUMENTS carefully.")
     monkeypatch.chdir(tmp_path)
@@ -108,7 +108,7 @@ def test_build_agent_writes_file(tmp_path):
          "tools": ["read_file"]}, ctx)
     p = agents_dir / "poet.md"
     assert p.exists()
-    from arccode.agents.loader import load_agent
+    from thaum.agents.loader import load_agent
     spec = load_agent(p)
     assert spec.name == "poet" and spec.model == "workhorse"
     assert spec.tools == ["read_file"]

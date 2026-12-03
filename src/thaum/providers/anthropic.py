@@ -15,14 +15,14 @@ class AnthropicProvider:
                 import anthropic
             except ImportError as e:
                 raise RuntimeError(
-                    "anthropic SDK not installed. Run: pip install 'arccode[anthropic]'"
+                    "anthropic SDK not installed. Run: pip install 'thaum[anthropic]'"
                 ) from e
             from ..credentials import resolve
             secret, _kind = (self.api_key, "api_key") if self.api_key else resolve("anthropic")
             if not secret:
                 raise RuntimeError(
                     "No Anthropic credentials. Set ANTHROPIC_API_KEY, or use your Claude "
-                    "subscription through the claude agent (arccode run -a claude ...).")
+                    "subscription through the claude agent (thaum run -a claude ...).")
             self._client = anthropic.Anthropic(api_key=secret)
         return self._client
 

@@ -36,19 +36,19 @@ def _friendly_error(model_id: str, err: Exception, msg: str) -> str:
     provider = model_id.split(":", 1)[0] if ":" in model_id else model_id
     if "429" in low or "rate_limit" in low or "rate limit" in low:
         return (f"Rate limited by {provider} (all fallbacks busy too). "
-                f"Wait a moment and retry, or connect another service: arccode providers")
+                f"Wait a moment and retry, or connect another service: thaum providers")
     if "401" in low or "invalid" in low and "key" in low or "unauthorized" in low:
         return (f"Authentication failed for {provider}. Check the API key, "
-                f"or run: arccode auth login {provider}")
+                f"or run: thaum auth login {provider}")
     if "no credentials" in low:
         return msg  # already actionable from the provider adapter
     if "insufficient" in low or "quota" in low or "billing" in low:
         return (f"{provider} quota/billing issue. Check your account, or switch "
-                f"to a free service: arccode providers")
+                f"to a free service: thaum providers")
     if "timeout" in low or "timed out" in low or "connection" in low:
         return (f"Network problem reaching {provider}. Check your connection, "
                 f"or use a local model (run `ollama serve`).")
-    return f"Couldn't reach {provider} ({msg}). Run `arccode doctor` to check your setup."
+    return f"Couldn't reach {provider} ({msg}). Run `thaum doctor` to check your setup."
 
 
 def _friendly_tool(call) -> str:
@@ -143,7 +143,7 @@ class Agent:
         n = self._fail[sig] = self._fail.get(sig, 0) + 1
         if n >= adv.max_same_failure():
             self._stop_forced = True
-            return (result + f"\n\n[arccode] This same failure has now happened {n} times. "
+            return (result + f"\n\n[thaum] This same failure has now happened {n} times. "
                     "Stop retrying. Do not call more tools. Reply with a short report: "
                     "what you tried, what failed, and what you suspect.")
         if n == 2:
@@ -155,7 +155,7 @@ class Agent:
                 note = f"\n\n[advisor guidance, verdict: {advice.verdict}]\n{advice.text}"
                 if advice.verdict == "stop":
                     self._stop_forced = True
-                    note += ("\n[arccode] The advisor says stop. Do not call more tools; "
+                    note += ("\n[thaum] The advisor says stop. Do not call more tools; "
                              "report to the user.")
                 return result + note
         return result

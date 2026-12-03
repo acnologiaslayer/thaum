@@ -3,16 +3,16 @@
 A profile captures the settings you would otherwise pass on every invocation:
 the default agent, a pinned model (optional), the working directory, whether to
 auto-approve danger tools, and extra environment variables (e.g. provider keys or
-`ARCCODE_CONFIG`). One profile is "active" at a time; `run`/`chat` layer it under
+`THAUM_CONFIG`). One profile is "active" at a time; `run`/`chat` layer it under
 explicit flags so the command line always wins.
 
-Storage: ``$ARCCODE_HOME/profiles.json`` (default ``~/.arccode/profiles.json``)::
+Storage: ``$THAUM_HOME/profiles.json`` (default ``~/.thaum/profiles.json``)::
 
     {
       "active": "work",
       "profiles": {
         "work":  {"agent": "implementer", "yes": true,
-                   "env": {"ARCCODE_CONFIG": "~/work/arccode.yaml"}},
+                   "env": {"THAUM_CONFIG": "~/work/thaum.yaml"}},
         "local": {"model": "ollama/qwen2.5-3b", "agent": "researcher"}
       }
     }
@@ -24,12 +24,14 @@ import os
 import pathlib
 from dataclasses import asdict, dataclass, field
 
+from . import paths as _paths
+
 # Fields a profile may set. Kept explicit so we can validate and document them.
 _FIELDS = ("agent", "model", "cwd", "yes", "max_steps", "env")
 
 
 def _home() -> pathlib.Path:
-    return pathlib.Path(os.environ.get("ARCCODE_HOME", pathlib.Path.home() / ".arccode"))
+    return _paths.home()
 
 
 def _store_path() -> pathlib.Path:
@@ -120,9 +122,9 @@ class ProfileStore:
 
 
 def resolve_active() -> Profile | None:
-    """The active profile, honoring an ARCCODE_PROFILE env override."""
+    """The active profile, honoring an THAUM_PROFILE env override."""
     store = ProfileStore.load()
-    override = os.environ.get("ARCCODE_PROFILE")
+    override = os.environ.get("THAUM_PROFILE")
     if override:
         return store.get(override)
     return store.active_profile()
