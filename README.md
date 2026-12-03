@@ -1,6 +1,9 @@
 # thaum
 
-<img src="docs/logo-wordmark.svg" alt="thaum" height="44" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-wordmark-on-dark.svg">
+  <img src="docs/logo-wordmark-on-light.svg" alt="Thaum" height="44">
+</picture>
 
 *Thaum*, from the Greek *thauma*, "wonder". Part of the Arcana suite. Formerly **arccode**.
 
