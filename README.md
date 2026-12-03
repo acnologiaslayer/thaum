@@ -45,6 +45,9 @@ flowchart TB
 - **Skills with progressive disclosure**: `SKILL.md` folders; descriptions are
   always indexed, bodies load on demand.
 - **Orchestration**: coordinator spawns specialists and fans out subtasks.
+- **Advisor**: keep the main agent on a cheaper model and let a stronger one
+  review the transcript at decision points (`--advisor`), with a retry-or-stop
+  guard and cheap `scout` / `refs` / `auditor` agents. See [USAGE](USAGE.md#advisor--tiered-agents).
 - **Full toolset**: read/write/edit/multiedit, ls/glob/grep, bash (+background),
   web fetch/search, todo, memory, MCP tools, and meta-tools that build agents
   and skills.

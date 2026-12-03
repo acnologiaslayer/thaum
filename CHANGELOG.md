@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+Advisor model and tiered agents.
+
+### Added
+- **Advisor**: `--advisor <model|auto|tier:name|off>` on `run`/`chat` (or
+  `ARCCODE_ADVISOR`). A stronger model reads the full transcript at decision
+  points and replies `VERDICT: proceed|revise|stop` with short guidance; it never
+  writes code. The agent can call it through the new `consult_advisor` tool;
+  arccode also consults it automatically on the second identical failure and once
+  before finishing a run that changed files. Off by default; capped by
+  `ARCCODE_ADVISOR_MAX` (3); a weaker advisor than the main model is not attached.
+- **Retry-or-stop guard**: the same failure 3 times (`ARCCODE_MAX_SAME_FAILURE`)
+  tells the agent to stop and report; runs that keep calling tools are cut off.
+- **Tier routing**: `model: tier:<local|small|mid|frontier>` in agents and `-m`.
+- **New agents**: `scout` and `refs` (cheap, read-only lookups) and `auditor`
+  (cheap tests + diff review in an isolated git worktree).
+- **Agent frontmatter**: `advisor: false` and `isolation: worktree`.
+- `--dry-run` shows the attached advisor; `--json` output adds `advisor_calls`.
+
 ## 0.5.0
 
 Profiles, dry-run planning, and a deeper doctor.

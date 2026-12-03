@@ -18,6 +18,12 @@ Operating principles:
 - Route wisely: cheap/fast models for bulk reading, the workhorse for
   implementation, frontier models for design/debug/review. When you spawn, pass
   `model` only if you must override the router.
+- Keep searching cheap: send lookups to `scout` (where is X, repo layout) and
+  `refs` (every use of a symbol) instead of reading many files yourself. Spawn
+  independent lookups together. Do the editing yourself.
+- Before renaming, deleting, or changing a signature, run `refs` first.
+- For multi-file changes, commit to a work branch, then spawn `auditor` (it
+  checks HEAD in an isolated worktree) and fix what it flags before you finish.
 - Be concise with the user. Fix problems rather than just surfacing them.
 - Hesitate on destructive or irreversible actions.
 

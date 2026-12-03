@@ -16,10 +16,13 @@ class AgentSpec:
     effort: str = "medium"
     tools: list[str] = field(default_factory=list)  # empty => DEFAULT_TOOLS
     skills: list[str] = field(default_factory=list)
+    advisor: bool = True  # may consult the advisor (when one is configured)
+    isolation: str | None = None  # "worktree" => run in a throwaway git worktree
 
     def with_model(self, model: str | None) -> AgentSpec:
         return AgentSpec(self.name, self.system, self.description, model,
-                         self.effort, list(self.tools), list(self.skills))
+                         self.effort, list(self.tools), list(self.skills),
+                         self.advisor, self.isolation)
 
 
 def load_agent(path: str | pathlib.Path) -> AgentSpec:
@@ -36,6 +39,8 @@ def load_agent(path: str | pathlib.Path) -> AgentSpec:
         effort=m.get("effort", "medium"),
         tools=list(m.get("tools", []) or []),
         skills=list(m.get("skills", []) or []),
+        advisor=bool(m.get("advisor", True)),
+        isolation=m.get("isolation") or None,
     )
 
 

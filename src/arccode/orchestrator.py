@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import concurrent.futures as cf
+import contextlib
+import subprocess
+import tempfile
 
 from .agents import Agent, load_registry
 from .agents.loader import AgentSpec
@@ -32,7 +35,8 @@ class Orchestrator:
         child.orchestrator = self
         child.skills = base.skills
         child.memory = base.memory
-        result = Agent(spec, child, self.verbose).run(task)
+        with _isolated(spec, child) as note:
+            result = Agent(spec, child, self.verbose).run(note + task if note else task)
         # bubble usage up to parent
         for k in ("in", "out", "usd"):
             base.usage[k] += child.usage[k]
@@ -49,3 +53,38 @@ class Orchestrator:
                 except Exception as e:  # noqa: BLE001
                     results[f"{a}: {t[:40]}"] = f"ERROR: {e}"
         return results
+
+
+@contextlib.contextmanager
+def _isolated(spec: AgentSpec, ctx):
+    """Run an agent with `isolation: worktree` in a throwaway git worktree.
+
+    The worktree is a detached checkout of HEAD, so it holds committed work
+    only: commit (or stash-commit) before spawning an isolated auditor. Its
+    edits never touch your checkout and the worktree is removed afterwards.
+    Outside a git repo the agent simply runs in place.
+    """
+    if spec.isolation != "worktree":
+        yield ""
+        return
+    top = subprocess.run(["git", "-C", ctx.cwd, "rev-parse", "--show-toplevel"],
+                         capture_output=True, text=True, check=False)
+    if top.returncode != 0:
+        yield "[note: not a git repo, so this run is NOT isolated]\n\n"
+        return
+    root = top.stdout.strip()
+    path = tempfile.mkdtemp(prefix="arccode-wt-")
+    add = subprocess.run(["git", "-C", root, "worktree", "add", "--detach", path, "HEAD"],
+                         capture_output=True, text=True, check=False)
+    if add.returncode != 0:
+        yield f"[note: could not create a worktree ({add.stderr.strip()}); NOT isolated]\n\n"
+        return
+    old_cwd, old_touched = ctx.cwd, ctx.touched
+    ctx.cwd, ctx.touched = path, set()
+    try:
+        yield (f"[you are in an isolated git worktree at {path}, a checkout of HEAD; "
+               "uncommitted changes in the main checkout are not here]\n\n")
+    finally:
+        ctx.cwd, ctx.touched = old_cwd, old_touched
+        subprocess.run(["git", "-C", root, "worktree", "remove", "--force", path],
+                       capture_output=True, text=True, check=False)

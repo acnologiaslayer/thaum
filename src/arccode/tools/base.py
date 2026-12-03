@@ -53,6 +53,8 @@ class Ctx:
     yes: bool = False  # auto-confirm danger tools (non-interactive)
     usage: dict = field(default_factory=lambda: {"in": 0, "out": 0, "usd": 0.0})
     depth: int = 0  # spawn depth guard
+    advice: list = field(default_factory=list)  # advisor calls made (shared with children)
+    agent: object = None  # the Agent currently running with this ctx
 
     def confirm(self, tool_name: str, args: dict) -> bool:
         if self.yes:
@@ -70,4 +72,5 @@ class Ctx:
             hooks=self.hooks, on_status=self.on_status, on_text=self.on_text,
             touched=self.touched,
             todos=list(self.todos),
-            yes=self.yes, usage={"in": 0, "out": 0, "usd": 0.0}, depth=self.depth + 1)
+            yes=self.yes, usage={"in": 0, "out": 0, "usd": 0.0}, depth=self.depth + 1,
+            advice=self.advice)

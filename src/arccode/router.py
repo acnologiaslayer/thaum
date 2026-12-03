@@ -86,7 +86,38 @@ def _usable_provider(provider: str) -> bool:
         return False
 
 
+_TIER_ORDER = ["local", "small", "mid", "frontier"]
+
+
+def pick_tier(tier: str, task: str, *, strict: bool = False) -> ModelSpec | None:
+    """Best model in a tier for this task, preferring usable providers.
+
+    Lets an agent say "the cheap tier" (``model: tier:small``) instead of naming
+    one provider's model, so the same agent file works on any setup. If the tier
+    has no usable model, the next tier up is tried (and then any model), unless
+    ``strict`` is set, in which case None is returned.
+    """
+    import os as _os
+    if tier not in _TIER_ORDER:
+        raise KeyError(f"unknown tier: {tier!r} (use one of {', '.join(_TIER_ORDER)})")
+    intent, complexity = classify(task)
+    needs = INTENT_NEEDS[intent]
+    check = not _os.environ.get("ARCCODE_NO_AUTODETECT")
+    order = [tier] if strict else _TIER_ORDER[_TIER_ORDER.index(tier):]
+    for t in order:
+        pool = [s for s in MODELS.values() if s.tier == t]
+        if check:
+            pool = [s for s in pool if _usable_provider(s.provider)]
+        if pool:
+            return max(pool, key=lambda s: score(s, needs, complexity))
+    return None if strict else max(MODELS.values(), key=lambda s: score(s, needs, complexity))
+
+
 def route(task: str, *, force: str | None = None) -> RouteDecision:
+    if force and force.startswith("tier:"):
+        tier = force.split(":", 1)[1]
+        spec = pick_tier(tier, task)
+        return RouteDecision(spec, "tier", 0.0, f"tier {tier} -> {spec.key} ({spec.id})")
     if force:
         spec = resolve(force)
         return RouteDecision(spec, "forced", 0.0, f"forced -> {spec.key}")

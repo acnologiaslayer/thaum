@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from rich.console import Console
 
+from .. import advisor as adv
 from ..config import MODELS, MODELS_BY_ID
 from ..providers import Message, get_provider
 from ..resilience import RetryPolicy, complete_resilient
@@ -84,6 +85,11 @@ class Agent:
         self.on_status = on_status or getattr(ctx, "on_status", None)
         # on_text(delta): optional callback to stream assistant text live.
         self.on_text = on_text or getattr(ctx, "on_text", None)
+        # Advisor state, set up per run() once the executor model is known.
+        self.advisor_spec = None
+        self._advice_left = 0
+        self._fail: dict[str, int] = {}
+        self._stop_forced = False
 
     def _status(self, text: str) -> None:
         if self.on_status:
@@ -98,7 +104,61 @@ class Agent:
             idx = self.ctx.skills.index()
             if idx:
                 parts.append("\n## Available skills (call load_skill to use)\n" + idx)
+        if self.advisor_spec:
+            parts.append(adv.ADVISOR_RULES)
         return "\n".join(parts)
+
+    def _consult(self, question: str, reason: str, extra=None):
+        """One advisor call within this run's budget. None if unavailable."""
+        if not self.advisor_spec or self._advice_left <= 0:
+            return None
+        self._advice_left -= 1
+        self._status(f"consulting advisor ({self.advisor_spec.key})...")
+        try:
+            advice = adv.consult(self.advisor_spec, question=question,
+                                 messages=self.messages + list(extra or []),
+                                 ctx=self.ctx, reason=reason)
+        except Exception as e:  # noqa: BLE001
+            if self.verbose:
+                console.print(f"[yellow]advisor unavailable: {e}[/yellow]")
+            return None
+        if self.verbose:
+            console.print(f"[cyan]advisor {advice.model_key} ({reason}): "
+                          f"{advice.verdict}[/cyan]")
+        return advice
+
+    def _escalate(self, call, result: str) -> str:
+        """Retry-or-stop policy for repeated identical failures.
+
+        2nd identical failure: ask the advisor (if configured) and attach its
+        guidance to the tool result. Limit reached (default 3): tell the agent
+        to stop retrying and report. Guidance rides on the tool result rather
+        than a new user turn, so message roles keep alternating.
+        """
+        if call.name == "consult_advisor":
+            return result
+        sig = adv.failure_signature(call.name, result)
+        if not sig:
+            return result
+        n = self._fail[sig] = self._fail.get(sig, 0) + 1
+        if n >= adv.max_same_failure():
+            self._stop_forced = True
+            return (result + f"\n\n[arccode] This same failure has now happened {n} times. "
+                    "Stop retrying. Do not call more tools. Reply with a short report: "
+                    "what you tried, what failed, and what you suspect.")
+        if n == 2:
+            advice = self._consult(
+                f"This failure has happened twice:\n{sig}\nWhat should I do differently?",
+                "same error twice",
+                extra=[Message("tool", result, tool_call_id=call.id)])
+            if advice:
+                note = f"\n\n[advisor guidance, verdict: {advice.verdict}]\n{advice.text}"
+                if advice.verdict == "stop":
+                    self._stop_forced = True
+                    note += ("\n[arccode] The advisor says stop. Do not call more tools; "
+                             "report to the user.")
+                return result + note
+        return result
 
     def run(self, task: str, max_steps: int = 40) -> str:
         decision = route(task, force=self.spec.model)
@@ -114,12 +174,33 @@ class Agent:
                                       f"(no creds); falling back to {alt.model.key}[/dim]")
                     decision = alt
         model_id = decision.model.id
-        tool_names = self.spec.tools or DEFAULT_TOOLS
+        tool_names = list(self.spec.tools or DEFAULT_TOOLS)
+
+        # Advisor: attach only if configured, allowed for this agent, and at
+        # least as strong as the executor.
+        self.advisor_spec = None
+        if self.spec.advisor:
+            try:
+                self.advisor_spec = adv.resolve_advisor(decision.model)
+            except KeyError:
+                self.advisor_spec = None
+        self._advice_left = adv.max_calls() if self.advisor_spec else 0
+        self._fail = {}
+        self._stop_forced = False
+        done_checked = False
+        stop_turns = 0
+        touched_before = len(self.ctx.touched)
+        self.ctx.agent = self
+        if self.advisor_spec and "consult_advisor" not in tool_names:
+            tool_names.append("consult_advisor")
         schemas = tool_schemas(tool_names)
 
         if self.verbose:
             console.print(f"[dim]agent={self.spec.name} model={decision.model.key} "
                           f"({model_id}) :: {decision.reason}[/dim]")
+            if self.advisor_spec:
+                console.print(f"[dim]advisor={self.advisor_spec.key} "
+                              f"({self.advisor_spec.id}) max_calls={self._advice_left}[/dim]")
 
         self.messages.append(Message("user", task))
         final = ""
@@ -178,12 +259,34 @@ class Agent:
             self.messages.append(Message("assistant", comp.text, comp.tool_calls))
 
             if not comp.tool_calls:
+                # Completion check: when this run changed files, let the advisor
+                # review once before finishing. "revise" sends the agent back.
+                changed = len(self.ctx.touched) > touched_before
+                if (self.advisor_spec and changed and not done_checked
+                        and not self._stop_forced):
+                    done_checked = True
+                    advice = self._consult(
+                        "I believe the task is done. Is it complete and correct?",
+                        "completion check")
+                    if advice and advice.verdict == "revise":
+                        self.messages.append(Message(
+                            "user", f"[advisor review before finishing]\n{advice.text}\n\n"
+                                    "Address this, verify, then finish."))
+                        continue
                 return final
 
             for call in comp.tool_calls:
-                result = self._run_tool(call)
+                if self._stop_forced and call.name != "consult_advisor":
+                    result = ("STOPPED: retry limit reached. Do not call tools; "
+                              "write your report to the user now.")
+                else:
+                    result = self._escalate(call, str(self._run_tool(call)))
                 self.messages.append(
                     Message("tool", str(result), tool_call_id=call.id))
+            if self._stop_forced:
+                stop_turns += 1
+                if stop_turns > 2:  # it keeps calling tools after being told to stop
+                    return final or "(stopped: the same failure kept repeating)"
         return final or "(max steps reached)"
 
     def _run_tool(self, call) -> str:

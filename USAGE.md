@@ -313,6 +313,63 @@ check it). Spawns are depth-limited to avoid runaway trees.
 
 ---
 
+## Advisor & tiered agents
+
+Run the main agent on a mid-tier model, keep lookups on a cheap tier, and let a
+stronger **advisor** model weigh in only at decision points. The advisor reads
+the whole transcript (every tool call and result), replies with
+`VERDICT: proceed | revise | stop` plus short guidance, and never writes code.
+
+```bash
+arccode run "migrate auth to the new session store" -m workhorse --advisor frontier-reason
+arccode run "..." --advisor auto            # best usable frontier-tier model
+arccode run "..." --advisor off             # turn it off for one run
+arccode run "..." --advisor frontier-reason --dry-run   # see what would be attached
+```
+
+The advisor is **off by default**. To make it your default, put it in a profile:
+
+```bash
+arccode profile set work --env ARCCODE_ADVISOR=auto --activate
+```
+
+When the advisor is consulted:
+
+| Moment | Who decides |
+|---|---|
+| Before a multi-file plan, or any time it is unsure | The agent, through the `consult_advisor` tool |
+| The **same failure twice** (same error, numbers ignored) | arccode, automatically; the advice is attached to the failing tool result |
+| Before finishing, if the run changed files | arccode, once; `revise` sends the agent back to fix it |
+
+Guard rails, with or without an advisor:
+
+- **Same failure 3 times → stop.** The agent is told to stop retrying and report
+  what it tried. If it keeps calling tools, the run ends after two more turns.
+  Change the limit with `ARCCODE_MAX_SAME_FAILURE`.
+- **Budget:** at most `ARCCODE_ADVISOR_MAX` (default 3) advisor calls per agent run.
+- **Pairing:** the advisor must be in the same tier as the main model or a higher
+  one. A weaker advisor is not attached (`--dry-run` shows this).
+- **Failures are soft:** if the advisor call errors, the run continues without it.
+- Advisor tokens are billed at the advisor model's rates and are included in the
+  run's cost summary (`advisor consulted Nx`, and `advisor_calls` in `--json`).
+
+Tiered agents that ship with arccode:
+
+| Agent | Model | Job |
+|---|---|---|
+| `scout` | `tier:small` | Read-only repo mapping: where is X, how is it laid out |
+| `refs` | `tier:small` | Every definition, call site and string use of a symbol |
+| `auditor` | `tier:small` | Runs tests/lint and reviews the diff in an isolated git worktree; reports, never fixes |
+
+`model: tier:<local|small|mid|frontier>` picks the best usable model in that
+tier, so one agent file works whatever providers you have connected. Agents can
+also set `advisor: false` (cheap scouts do) and `isolation: worktree`.
+
+> The auditor's worktree is a checkout of `HEAD`: **commit before spawning it**,
+> or it will not see your changes. Outside a git repo it runs in place and says so.
+
+---
+
 ## MCP servers
 
 arccode is an MCP client. Declare servers in `~/.arccode/mcp.json`:
@@ -445,6 +502,9 @@ Stored at `$ARCCODE_HOME/profiles.json` (default `~/.arccode/profiles.json`).
 | `ARCCODE_SKILLS_DIR` | Extra skills directory. |
 | `ARCCODE_HOME` | Base dir (default `~/.arccode`). |
 | `ARCCODE_PROFILE` | Select the active profile for one invocation. |
+| `ARCCODE_ADVISOR` | Advisor model: catalog key/id, `auto`, `tier:<name>`, or `off` (default). |
+| `ARCCODE_ADVISOR_MAX` | Max advisor calls per agent run (default 3). |
+| `ARCCODE_MAX_SAME_FAILURE` | Identical failures before the agent is told to stop (default 3). |
 | `~/.arccode/profiles.json` | Saved profiles + active pointer. |
 | `~/.arccode/credentials.json` | OAuth tokens (0600). |
 | `~/.arccode/oauth.json` | OAuth client config per provider. |

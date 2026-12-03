@@ -158,6 +158,30 @@ def _activate_profile(name: str | None):
     return prof
 
 
+def _apply_advisor(advisor: str | None) -> None:
+    """--advisor sets ARCCODE_ADVISOR for this process (beats a profile's env)."""
+    if advisor is None:
+        return
+    import os
+
+    from . import advisor as _adv
+    from .config import resolve as _resolve_model
+    os.environ["ARCCODE_ADVISOR"] = advisor
+    val = _adv.setting()
+    if val and val != "auto":
+        try:
+            if val.startswith("tier:"):
+                from .router import pick_tier
+                pick_tier(val.split(":", 1)[1], "check", strict=False)
+            else:
+                _resolve_model(val)
+        except KeyError as e:
+            console.print(f"[arc.err]Unknown advisor {advisor!r}: {e}[/arc.err] "
+                          "Use a model from [arc.accent2]arccode models[/arc.accent2], "
+                          "auto, tier:<name>, or off.")
+            raise typer.Exit(1)
+
+
 def _merge(profile, *, agent, model, cwd, yes, max_steps):
     """Layer a profile under explicit CLI values (the command line always wins).
 
@@ -188,6 +212,9 @@ def run(
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Show routing + tool calls."),
     cwd: str = typer.Option(None, "--cwd", help="Working directory."),
     no_mcp: bool = typer.Option(False, "--no-mcp", help="Disable MCP servers."),
+    advisor: str = typer.Option(None, "--advisor",
+        help="Stronger model to consult at decision points: a model key, auto, "
+             "tier:<name>, or off.", autocompletion=_complete_models),
     session_id: str = typer.Option(None, "--session", "-s",
         help="Persist to / resume this session id ('new' to start one)."),
     max_steps: int = typer.Option(None, "--max-steps"),
@@ -198,6 +225,7 @@ def run(
 ):
     """Run a single task with an agent (auto-routed model unless -m given)."""
     prof = _activate_profile(profile)
+    _apply_advisor(advisor)
     agent, model, cwd, yes, max_steps = _merge(
         prof, agent=agent, model=model, cwd=cwd, yes=yes, max_steps=max_steps)
     if model:
@@ -255,6 +283,7 @@ def run(
             "agent": agent,
             "files_changed": touched,
             "usage": {"in": u["in"], "out": u["out"], "usd": round(u["usd"], 6)},
+            "advisor_calls": list(a.ctx.advice),
         }
         if sess:
             out["session"] = sess.id
@@ -275,6 +304,8 @@ def run(
         names = ", ".join(t.split("/")[-1] for t in touched[:4])
         more = f" +{len(touched) - 4} more" if len(touched) > 4 else ""
         parts.append(f"changed {len(touched)} file(s): {names}{more}")
+    if a.ctx.advice:
+        parts.append(f"advisor consulted {len(a.ctx.advice)}x")
     cost = f"${u['usd']:.4f}" if u["usd"] else "free"
     parts.append(f"{u['in'] + u['out']} tokens · {cost}")
     console.print(f"[arc.ok]✓ done[/arc.ok] [arc.muted]· {' · '.join(parts)}[/arc.muted]",
@@ -318,6 +349,17 @@ def _dry_run(task, *, agent, model, cwd, no_mcp, profile, as_json):
     est_in = max(200, len(task) // 3 + 400)
     est_out = 500
     est = _estimate_cost(m, est_in, est_out)
+    from . import advisor as _adv
+    adv_spec = None
+    if spec.advisor:
+        try:
+            adv_spec = _adv.resolve_advisor(m)
+        except KeyError:
+            adv_spec = None
+    if adv_spec and "consult_advisor" not in tool_names:
+        tool_names.append("consult_advisor")
+    adv_info = ({"key": adv_spec.key, "id": adv_spec.id, "max_calls": _adv.max_calls()}
+                if adv_spec else None)
 
     if as_json:
         import json as _json
@@ -332,6 +374,7 @@ def _dry_run(task, *, agent, model, cwd, no_mcp, profile, as_json):
                         "forced": bool(pinned), "fell_back": fell_back,
                         "reason": decision.reason},
             "tools": tool_names,
+            "advisor": adv_info,
             "cwd": cwd or ".",
             "mcp": (not no_mcp),
             "cost_estimate_usd": round(est, 6),
@@ -357,6 +400,12 @@ def _dry_run(task, *, agent, model, cwd, no_mcp, profile, as_json):
                                  if fell_back else "")
     table.add_row("routing", route_line)
     table.add_row("tools", ", ".join(tool_names) or "(none)")
+    if adv_spec:
+        table.add_row("advisor", f"{adv_spec.key} ({adv_spec.id}) · up to "
+                                 f"{_adv.max_calls()} calls, not in the estimate")
+    elif _adv.setting():
+        table.add_row("advisor", "off for this run (weaker than the main model, "
+                                 "or disabled for this agent)")
     table.add_row("cwd", cwd or ".")
     table.add_row("mcp", "on" if not no_mcp else "off")
     cost_txt = "free" if est == 0 else f"~${est:.4f}"
@@ -379,10 +428,14 @@ def chat(
     verbose: bool = typer.Option(False, "--verbose", "-v"),
     cwd: str = typer.Option(None, "--cwd"),
     no_mcp: bool = typer.Option(False, "--no-mcp"),
+    advisor: str = typer.Option(None, "--advisor",
+        help="Stronger model to consult at decision points (model key, auto, tier:<name>, off).",
+        autocompletion=_complete_models),
 ):
     """Interactive session. Type a task, or /help for in-chat commands."""
     from rich.panel import Panel
     prof = _activate_profile(profile)
+    _apply_advisor(advisor)
     agent, model, cwd, yes, _ms = _merge(
         prof, agent=agent, model=model, cwd=cwd, yes=yes, max_steps=None)
     a = _app(cwd, yes, verbose, no_mcp)

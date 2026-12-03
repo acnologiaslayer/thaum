@@ -20,6 +20,24 @@ def spawn_agent(args, ctx):
     return ctx.orchestrator.spawn(args["agent"], args["task"], args.get("model"), ctx)
 
 
+@tool("consult_advisor",
+      "Ask the stronger advisor model for guidance. It reads this whole conversation "
+      "(every tool call and result) and replies 'VERDICT: proceed|revise|stop' plus short "
+      "advice. It never writes code. Use before committing to a multi-file plan, when the "
+      "same error repeats, or before declaring non-trivial work done.",
+      {"type": "object", "properties": {
+          "question": {"type": "string", "description": "What you want advice on."}},
+       "required": ["question"]})
+def consult_advisor(args, ctx):
+    agent = getattr(ctx, "agent", None)
+    if not agent or not getattr(agent, "advisor_spec", None):
+        return "advisor is not configured (set ARCCODE_ADVISOR or pass --advisor)"
+    advice = agent._consult(args.get("question", ""), "agent asked")
+    if advice is None:
+        return "advisor unavailable or its call budget is used up; continue on your own judgment"
+    return advice.text
+
+
 @tool("list_skills", "List available skills (name + description index).",
       {"type": "object", "properties": {}, "required": []})
 def list_skills(args, ctx):
