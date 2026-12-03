@@ -89,7 +89,10 @@ def resolve_advisor(main: ModelSpec, value: str | None = None) -> ModelSpec | No
     value = setting() if value is None else value
     if not value or value.lower() in _OFF:
         return None
-    if value == "auto":
+    if value.startswith("claude-code:"):
+        from .claude_code import spec_for
+        spec = spec_for(value.split(":", 1)[1] or "opus")
+    elif value == "auto":
         from .router import pick_tier
         spec = pick_tier("frontier", "advise on a plan", strict=True)
     elif value.startswith("tier:"):
@@ -156,6 +159,8 @@ def consult(spec: ModelSpec, *, question: str, messages, ctx, reason: str,
     prompt = (f"Why you are being consulted: {reason}\n\n"
               f"The agent asks: {question}\n\n"
               f"=== transcript ===\n{render_transcript(messages)}")
+    if spec.provider == "claude-code":
+        return _consult_claude_code(spec, prompt, ctx, reason, effort)
     comp, used = complete_resilient(
         providers_and_models=[(providers.get_provider(spec.id), spec)],
         system=ADVISOR_SYSTEM, messages=[Message("user", prompt)], tools=[],
@@ -167,6 +172,22 @@ def consult(spec: ModelSpec, *, question: str, messages, ctx, reason: str,
                          + usage.get("out", 0) / 1e6 * used.out_cost)
     advice = Advice(parse_verdict(comp.text), (comp.text or "").strip(), used.key, reason)
     ctx.advice.append({"reason": reason, "verdict": advice.verdict, "model": used.key})
+    return advice
+
+
+def _consult_claude_code(spec: ModelSpec, prompt: str, ctx, reason: str,
+                         effort: str) -> Advice:
+    """Advisor through the user's own `claude` CLI, with every tool disabled."""
+    from . import claude_code as cc
+    res = cc.run(prompt, cwd=ctx.cwd, model=spec.id[len(cc.PREFIX):],
+                 system=ADVISOR_SYSTEM, tools="", permission_mode="dontAsk",
+                 max_turns=1, effort=effort)
+    if res.is_error:
+        raise RuntimeError(res.text)
+    ctx.usage["in"] += res.usage["in"]
+    ctx.usage["out"] += res.usage["out"]
+    advice = Advice(parse_verdict(res.text), res.text.strip(), spec.key, reason)
+    ctx.advice.append({"reason": reason, "verdict": advice.verdict, "model": spec.key})
     return advice
 
 

@@ -57,12 +57,9 @@ OAUTH_PROVIDERS: dict[str, dict] = {
         "client_id": "",
         "scopes": ["openid", "profile", "email", "offline_access"],
     },
-    "anthropic": {
-        "auth_url": "https://claude.ai/oauth/authorize",
-        "token_url": "https://claude.ai/oauth/token",
-        "client_id": "",
-        "scopes": ["org:create_api_key", "user:profile", "user:inference"],
-    },
+    # No "anthropic" entry: Anthropic does not allow third-party tools to sign
+    # in with a Claude account. Use ANTHROPIC_API_KEY, or the claude-code
+    # runtime, which drives your own installed `claude` CLI and its own login.
     # Generic examples for OIDC providers that support device flow:
     "github": {
         "auth_url": "https://github.com/login/oauth/authorize",

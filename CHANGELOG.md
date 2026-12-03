@@ -19,6 +19,17 @@ Advisor model and tiered agents.
   (cheap tests + diff review in an isolated git worktree).
 - **Agent frontmatter**: `advisor: false` and `isolation: worktree`.
 - `--dry-run` shows the attached advisor; `--json` output adds `advisor_calls`.
+- **`claude-code` runtime**: agents with `runtime: claude-code` hand their task
+  to the user's own installed `claude` CLI (`claude -p`), which uses its own
+  login, so a Claude subscription works without arccode touching credentials.
+  Ships a `claude` agent; `--advisor claude-code:<model>` runs the advisor the
+  same way with all tools off. `doctor` checks for the CLI.
+
+### Changed
+- **Anthropic is API-key only.** `arccode auth login anthropic` now explains the
+  options instead of starting a Claude.ai OAuth flow, and stored Anthropic OAuth
+  tokens are ignored. Anthropic doesn't allow third-party tools to use Claude.ai
+  logins; use `ANTHROPIC_API_KEY` or the `claude` agent.
 
 ## 0.5.0
 

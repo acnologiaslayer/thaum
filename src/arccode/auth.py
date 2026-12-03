@@ -307,8 +307,20 @@ def get_access_token(provider_name: str, *, store: TokenStore | None = None) -> 
     return token.get("access_token")
 
 
+ANTHROPIC_LOGIN_MESSAGE = (
+    "arccode can't sign in to a Claude account: Anthropic doesn't allow third-party "
+    "tools to use Claude.ai logins or tokens. Two options:\n"
+    "  1. API key: export ANTHROPIC_API_KEY=...  (platform.claude.com, billed per token)\n"
+    "  2. Your Claude subscription through the official Claude Code CLI: install `claude`, "
+    "run `claude` once to sign in there, then use the `claude` agent "
+    "(arccode run -a claude \"...\") or ARCCODE_ADVISOR=claude-code:opus. "
+    "arccode never sees that login.")
+
+
 def login(provider_name: str, *, device: bool = False,
           store: TokenStore | None = None) -> dict:
+    if provider_name in ("anthropic", "claude"):
+        raise ValueError(ANTHROPIC_LOGIN_MESSAGE)
     store = store or TokenStore()
     providers = load_providers()
     prov = providers.get(provider_name)

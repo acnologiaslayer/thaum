@@ -136,11 +136,10 @@ Beyond the auto-connect above, arccode accepts two credential types per
 provider, checked in this order:
 
 1. **API key** (env var, always wins) — the service key vars above.
-2. **OAuth login** (subscription-style, like Claude Code / jcode):
+2. **OAuth login** (OpenAI, GitHub and other providers that allow it):
 
 ```bash
 arccode auth login openai          # opens a browser, PKCE + local callback
-arccode auth login anthropic
 arccode auth login github --device # headless / SSH: device-code flow
 arccode auth status                # show which providers are logged in
 arccode auth logout openai
@@ -166,6 +165,31 @@ provider, so set your `client_id` (and any endpoint overrides) in
 
 Supported flows: **Authorization Code + PKCE** (RFC 7636) with a loopback
 callback, and the **Device Authorization Grant** (RFC 8628) for headless use.
+
+
+### Claude (Anthropic)
+
+arccode doesn't sign in to Claude accounts: Anthropic doesn't allow third-party
+tools to use Claude.ai logins or tokens. Use either:
+
+- **An API key**: `export ANTHROPIC_API_KEY=...` (billed per token).
+- **Your Claude subscription, through Claude Code.** Install the official
+  `claude` CLI and sign in there once. arccode then runs that unmodified CLI
+  and never sees your login:
+
+```bash
+arccode run -a claude "add input validation to the signup form"   # Claude Code does the task
+arccode run "..." --advisor claude-code:opus                        # Opus advisor via Claude Code
+arccode doctor                                                      # checks that `claude` is found
+```
+
+The `claude` agent runs Claude Code's own tools and loop, so it acts like a
+specialist you hand a task to, not a model inside arccode's loop. It starts in
+`dontAsk` mode (anything needing approval is denied); pass `-y` for
+`acceptEdits`. By default arccode hides `ANTHROPIC_API_KEY` from Claude Code so
+your subscription login is used; set `ARCCODE_CLAUDE_CODE_USE_API_KEY=1` to
+pass it through. Subscription limits assume ordinary individual use, so heavy
+automated loops can hit them.
 
 ## Usage
 

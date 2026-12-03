@@ -160,7 +160,47 @@ class Agent:
                 return result + note
         return result
 
+    def _run_claude_code(self, task: str, max_steps: int) -> str:
+        """Hand the whole task to the user's own `claude` CLI (runtime: claude-code)."""
+        from .. import claude_code as cc
+        opts = self.spec.claude_code or {}
+        model = self.spec.model or opts.get("model") or "sonnet"
+        mode = opts.get("permission_mode") or ("acceptEdits" if self.ctx.yes else "dontAsk")
+        self._status(f"Claude Code ({model}) is working...")
+        if self.verbose:
+            console.print(f"[dim]agent={self.spec.name} runtime=claude-code model={model} "
+                          f"permission_mode={mode}[/dim]")
+        if self.ctx.hooks:
+            allowed, msg = self.ctx.hooks.fire("PreToolUse", "claude_code", task[:2000])
+            if not allowed:
+                return f"BLOCKED by hook: {msg}"
+        self.messages.append(Message("user", task))
+        before = cc.snapshot(self.ctx.cwd)
+        try:
+            res = cc.run(task, cwd=self.ctx.cwd, model=model, append_system=self.spec.system,
+                         tools=opts.get("tools"), allowed_tools=opts.get("allowed_tools"),
+                         permission_mode=mode,
+                         max_turns=opts.get("max_turns") or max_steps,
+                         effort=self.spec.effort)
+        except cc.ClaudeCodeMissing as e:
+            return str(e)
+        self.ctx.touched |= cc.touched_between(before, cc.snapshot(self.ctx.cwd), self.ctx.cwd)
+        # Tokens count toward the run; dollars don't, since a subscription isn't billed
+        # per token (Claude Code's own estimate is shown with -v).
+        self.ctx.usage["in"] += res.usage["in"]
+        self.ctx.usage["out"] += res.usage["out"]
+        if self.verbose:
+            console.print(f"[dim]claude-code finished: error={res.is_error} "
+                          f"tokens={res.usage} est=${res.cost_estimate:.4f}[/dim]")
+        if self.ctx.hooks:
+            self.ctx.hooks.fire("PostToolUse", "claude_code", res.text[:2000])
+        text = res.text if not res.is_error else f"Claude Code reported an error: {res.text}"
+        self.messages.append(Message("assistant", text))
+        return text
+
     def run(self, task: str, max_steps: int = 40) -> str:
+        if self.spec.runtime == "claude-code":
+            return self._run_claude_code(task, max_steps)
         decision = route(task, force=self.spec.model)
         # If the agent pins a model whose provider isn't usable right now, fall
         # back to credential-aware auto-routing so zero-config runs still work.

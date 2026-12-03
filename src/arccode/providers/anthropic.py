@@ -18,17 +18,12 @@ class AnthropicProvider:
                     "anthropic SDK not installed. Run: pip install 'arccode[anthropic]'"
                 ) from e
             from ..credentials import resolve
-            secret, kind = (self.api_key, "api_key") if self.api_key else resolve("anthropic")
+            secret, _kind = (self.api_key, "api_key") if self.api_key else resolve("anthropic")
             if not secret:
                 raise RuntimeError(
-                    "No Anthropic credentials. Set ANTHROPIC_API_KEY or run 'arccode auth login anthropic'.")
-            if kind == "oauth":
-                # OAuth bearer token instead of x-api-key.
-                self._client = anthropic.Anthropic(
-                    auth_token=secret,
-                    default_headers={"anthropic-beta": "oauth-2025-04-20"})
-            else:
-                self._client = anthropic.Anthropic(api_key=secret)
+                    "No Anthropic credentials. Set ANTHROPIC_API_KEY, or use your Claude "
+                    "subscription through the claude agent (arccode run -a claude ...).")
+            self._client = anthropic.Anthropic(api_key=secret)
         return self._client
 
     def complete(self, *, model, system, messages, tools, effort="medium", max_out=4096,

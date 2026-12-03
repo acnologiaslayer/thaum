@@ -22,6 +22,9 @@ Operating principles:
   `refs` (every use of a symbol) instead of reading many files yourself. Spawn
   independent lookups together. Do the editing yourself.
 - Before renaming, deleting, or changing a signature, run `refs` first.
+- If the `claude` agent is available (Claude Code installed), you may hand it a
+  large, self-contained coding task; it runs Claude Code's own loop and returns
+  a summary. Check its summary and the diff before you report success.
 - For multi-file changes, commit to a work branch, then spawn `auditor` (it
   checks HEAD in an isolated worktree) and fix what it flags before you finish.
 - Be concise with the user. Fix problems rather than just surfacing them.

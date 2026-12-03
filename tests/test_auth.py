@@ -280,14 +280,22 @@ def test_provider_uses_bearer_when_oauth(monkeypatch):
     assert captured.get("default_headers", {}).get("Authorization") == "Bearer tok-123"
 
 
-def test_anthropic_uses_auth_token_when_oauth(monkeypatch):
+def test_anthropic_ignores_stored_oauth_token(monkeypatch):
+    """Anthropic is API-key only: an old stored Claude.ai token is never used."""
     from arccode import credentials
     from arccode.providers.anthropic import AnthropicProvider
 
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.setattr(credentials, "bearer_token",
                         lambda p: "atok" if p == "anthropic" else None)
+    assert credentials.resolve("anthropic") == (None, "none")
+    with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY"):
+        AnthropicProvider()._client_or_raise()
 
+
+def test_anthropic_uses_api_key(monkeypatch):
+    from arccode.providers.anthropic import AnthropicProvider
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
     captured = {}
 
     class FakeAnthropic:
@@ -296,8 +304,12 @@ def test_anthropic_uses_auth_token_when_oauth(monkeypatch):
 
     import anthropic
     monkeypatch.setattr(anthropic, "Anthropic", FakeAnthropic)
+    AnthropicProvider()._client_or_raise()
+    assert captured == {"api_key": "sk-test"}
 
-    prov = AnthropicProvider()
-    prov._client_or_raise()
-    assert captured.get("auth_token") == "atok"
-    assert "api_key" not in captured
+
+def test_login_refuses_claude_accounts(tmp_path):
+    from arccode import auth
+    for name in ("anthropic", "claude"):
+        with pytest.raises(ValueError, match="claude-code"):
+            auth.login(name, store=auth.TokenStore(tmp_path / "c.json"))

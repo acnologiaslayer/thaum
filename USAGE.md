@@ -57,11 +57,10 @@ arccode resolves credentials **per provider**, in this order:
 
 1. **API key** from the environment (always wins):
    `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`. Ollama needs none.
-2. **OAuth login** (subscription-style):
+2. **OAuth login** (OpenAI, GitHub and other providers that allow it):
 
 ```bash
 arccode auth login openai          # PKCE browser flow + local callback
-arccode auth login anthropic
 arccode auth login github --device # headless / SSH: device-code flow
 arccode auth status                # who am I logged in as
 arccode auth logout openai
@@ -83,6 +82,31 @@ automatically. OAuth clients are issued by each provider, so set your
   }
 }
 ```
+
+
+### Claude (Anthropic)
+
+arccode doesn't sign in to Claude accounts: Anthropic doesn't allow third-party
+tools to use Claude.ai logins or tokens. Use either:
+
+- **An API key**: `export ANTHROPIC_API_KEY=...` (billed per token).
+- **Your Claude subscription, through Claude Code.** Install the official
+  `claude` CLI and sign in there once. arccode then runs that unmodified CLI
+  and never sees your login:
+
+```bash
+arccode run -a claude "add input validation to the signup form"   # Claude Code does the task
+arccode run "..." --advisor claude-code:opus                        # Opus advisor via Claude Code
+arccode doctor                                                      # checks that `claude` is found
+```
+
+The `claude` agent runs Claude Code's own tools and loop, so it acts like a
+specialist you hand a task to, not a model inside arccode's loop. It starts in
+`dontAsk` mode (anything needing approval is denied); pass `-y` for
+`acceptEdits`. By default arccode hides `ANTHROPIC_API_KEY` from Claude Code so
+your subscription login is used; set `ARCCODE_CLAUDE_CODE_USE_API_KEY=1` to
+pass it through. Subscription limits assume ordinary individual use, so heavy
+automated loops can hit them.
 
 ---
 
@@ -323,6 +347,7 @@ the whole transcript (every tool call and result), replies with
 ```bash
 arccode run "migrate auth to the new session store" -m workhorse --advisor frontier-reason
 arccode run "..." --advisor auto            # best usable frontier-tier model
+arccode run "..." --advisor claude-code:opus  # via your own Claude Code login
 arccode run "..." --advisor off             # turn it off for one run
 arccode run "..." --advisor frontier-reason --dry-run   # see what would be attached
 ```
@@ -502,9 +527,12 @@ Stored at `$ARCCODE_HOME/profiles.json` (default `~/.arccode/profiles.json`).
 | `ARCCODE_SKILLS_DIR` | Extra skills directory. |
 | `ARCCODE_HOME` | Base dir (default `~/.arccode`). |
 | `ARCCODE_PROFILE` | Select the active profile for one invocation. |
-| `ARCCODE_ADVISOR` | Advisor model: catalog key/id, `auto`, `tier:<name>`, or `off` (default). |
+| `ARCCODE_ADVISOR` | Advisor model: catalog key/id, `auto`, `tier:<name>`, `claude-code:<model>`, or `off` (default). |
 | `ARCCODE_ADVISOR_MAX` | Max advisor calls per agent run (default 3). |
 | `ARCCODE_MAX_SAME_FAILURE` | Identical failures before the agent is told to stop (default 3). |
+| `ARCCODE_CLAUDE_BIN` | Path to the `claude` CLI (default: found on `PATH`). |
+| `ARCCODE_CLAUDE_CODE_USE_API_KEY` | `1` passes `ANTHROPIC_API_KEY` to Claude Code (default: hidden, so your own login is used). |
+| `ARCCODE_CLAUDE_CODE_TIMEOUT` | Seconds before a Claude Code run is stopped (default 1800). |
 | `~/.arccode/profiles.json` | Saved profiles + active pointer. |
 | `~/.arccode/credentials.json` | OAuth tokens (0600). |
 | `~/.arccode/oauth.json` | OAuth client config per provider. |

@@ -46,6 +46,8 @@ def resolve(provider: str) -> tuple[str | None, str]:
     key = api_key(provider)
     if key:
         return key, "api_key"
+    if provider == "anthropic":
+        return None, "none"  # API key only; Claude.ai OAuth isn't allowed for third parties
     tok = bearer_token(provider)
     if tok:
         return tok, "oauth"

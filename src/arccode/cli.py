@@ -168,6 +168,12 @@ def _apply_advisor(advisor: str | None) -> None:
     from .config import resolve as _resolve_model
     os.environ["ARCCODE_ADVISOR"] = advisor
     val = _adv.setting()
+    if val and val.startswith("claude-code:"):
+        from .claude_code import binary, install_hint
+        if not binary():
+            console.print(f"[arc.err]{install_hint()}[/arc.err]")
+            raise typer.Exit(1)
+        return
     if val and val != "auto":
         try:
             if val.startswith("tier:"):
@@ -316,6 +322,33 @@ def _estimate_cost(spec, in_tokens: int, out_tokens: int) -> float:
     return (in_tokens / 1_000_000) * spec.in_cost + (out_tokens / 1_000_000) * spec.out_cost
 
 
+def _dry_run_claude_code(task, agent, spec, model, cwd, as_json):
+    """Dry run for an agent that hands its task to the Claude Code CLI."""
+    from . import claude_code as cc
+    opts = spec.claude_code or {}
+    plan = {
+        "dry_run": True, "task": task, "agent": agent, "runtime": "claude-code",
+        "model": model or spec.model or opts.get("model") or "sonnet",
+        "claude_bin": cc.binary(),
+        "permission_mode": opts.get("permission_mode") or "dontAsk (acceptEdits with -y)",
+        "tools": opts.get("tools") or "Claude Code defaults",
+        "cwd": cwd or ".",
+        "billing": "your own Claude Code login (subscription or its configured key)",
+    }
+    if as_json:
+        import json as _json
+        print(_json.dumps(plan, indent=2))
+        return
+    table = _table("dry run - execution plan")
+    table.add_column("field", style="arc.accent")
+    table.add_column("value")
+    for k, v in plan.items():
+        if k != "dry_run":
+            table.add_row(k, str(v) if v is not None else f"not found - {cc.install_hint()}")
+    console.print(table)
+    console.print("[arc.muted]dry run: Claude Code was not started.[/arc.muted]")
+
+
 def _dry_run(task, *, agent, model, cwd, no_mcp, profile, as_json):
     """Show the execution plan without calling any model or touching the disk.
 
@@ -331,6 +364,10 @@ def _dry_run(task, *, agent, model, cwd, no_mcp, profile, as_json):
         console.print(f"[arc.err]Unknown agent '{agent}'.[/arc.err] "
                       "See [arc.accent2]arccode agents[/arc.accent2].")
         raise typer.Exit(1)
+
+    if spec.runtime == "claude-code":
+        _dry_run_claude_code(task, agent, spec, model, cwd, as_json)
+        return
 
     pinned = model or spec.model
     decision = route(task, force=pinned)
@@ -702,6 +739,14 @@ def doctor():
                 add(ok, f"ARCCODE_CONFIG valid: {cfg}")
             except Exception as e:  # noqa: BLE001
                 add(bad, f"ARCCODE_CONFIG invalid YAML: {e}")
+
+    # --- claude code (optional runtime) --------------------------------------
+    from . import claude_code as _cc
+    if _cc.binary():
+        add(ok, f"claude code: {_cc.version() or 'found'} (agent 'claude', "
+                "advisor claude-code:<model>)")
+    else:
+        add(warn, "claude code: not installed (optional; needed for the 'claude' agent)")
 
     # --- profiles ----------------------------------------------------------
     try:

@@ -18,11 +18,13 @@ class AgentSpec:
     skills: list[str] = field(default_factory=list)
     advisor: bool = True  # may consult the advisor (when one is configured)
     isolation: str | None = None  # "worktree" => run in a throwaway git worktree
+    runtime: str | None = None  # "claude-code" => hand the task to the `claude` CLI
+    claude_code: dict = field(default_factory=dict)  # options for that runtime
 
     def with_model(self, model: str | None) -> AgentSpec:
         return AgentSpec(self.name, self.system, self.description, model,
                          self.effort, list(self.tools), list(self.skills),
-                         self.advisor, self.isolation)
+                         self.advisor, self.isolation, self.runtime, dict(self.claude_code))
 
 
 def load_agent(path: str | pathlib.Path) -> AgentSpec:
@@ -41,6 +43,8 @@ def load_agent(path: str | pathlib.Path) -> AgentSpec:
         skills=list(m.get("skills", []) or []),
         advisor=bool(m.get("advisor", True)),
         isolation=m.get("isolation") or None,
+        runtime=m.get("runtime") or None,
+        claude_code=dict(m.get("claude_code") or {}),
     )
 
 
