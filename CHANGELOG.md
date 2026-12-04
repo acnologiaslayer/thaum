@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 **arccode is now Thaum.** Advisor model, tiered agents, and the claude-code runtime.
 
@@ -43,7 +43,7 @@
   tokens are ignored. Anthropic doesn't allow third-party tools to use Claude.ai
   logins; use `ANTHROPIC_API_KEY` or the `claude` agent.
 
-## 0.5.0
+## 0.5.0 (last release as arccode)
 
 Profiles, dry-run planning, and a deeper doctor.
 
