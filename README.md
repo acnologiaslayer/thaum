@@ -1,11 +1,12 @@
-# thaum
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/logo-wordmark-on-dark.svg">
-  <img src="docs/logo-wordmark-on-light.svg" alt="Thaum" height="44">
+  <img src="docs/logo-wordmark-on-light.svg" alt="Thaum" height="48">
 </picture>
 
-*Thaum*, from the Greek *thauma*, "wonder". Part of the Arcana suite. Formerly **arccode**.
+**One CLI for every model: a main agent, a stronger advisor, and a swarm of cheap helpers.**
+
+*Thaum*, from the Greek *thauma*, "wonder". Part of the [Arcane suite](#the-arcane-suite).
+Formerly **arccode** ([moving from arccode](#moving-from-arccode)).
 
 [![CI](https://github.com/acnologiaslayer/thaum/actions/workflows/ci.yml/badge.svg)](https://github.com/acnologiaslayer/thaum/actions/workflows/ci.yml)
 [![Release](https://github.com/acnologiaslayer/thaum/actions/workflows/release.yml/badge.svg)](https://github.com/acnologiaslayer/thaum/actions/workflows/release.yml)
@@ -17,10 +18,13 @@
 
 📖 **[Usage Guide](USAGE.md)** — command-by-command walkthrough, workflows, and recipes.
 
-A multi-provider agent harness, as a CLI. thaum routes each task to the right
-model based on **complexity, cost, performance, and intent**, and can **spawn
-specialist agents, load/import skills, and build new agents and skills** at
-runtime.
+Thaum is a multi-provider agent harness. It routes each task to the right
+model based on **complexity, cost, performance, and intent**, keeps the main
+agent on an affordable model while a **stronger advisor** weighs in at decision
+points, sends lookups to **cheap helper agents**, and can **spawn specialists,
+load skills, and build new agents and skills** at runtime. It works with any
+mix of providers, including free tiers and local models, and with your Claude
+subscription through the official Claude Code CLI.
 
 Inspired by the architectures of Claude Code (file-based agents + skills),
 jcode (model routing + swarm), and openclaw (clean provider/tool abstraction).
@@ -33,7 +37,9 @@ flowchart TB
     P --> M[(Model API)]
     M -->|tool calls| A
     A --> T[Tool Executor]
-    A -->|spawn| S[Sub-Agents]
+    A -->|decision points| V[Advisor]
+    V -->|verdict + advice| A
+    A -->|spawn| S[Helpers: scout / refs / auditor]
     A -->|load| K[Skills]
 ```
 
@@ -41,8 +47,9 @@ flowchart TB
 
 - **Multi-provider**: Anthropic, OpenAI, Ollama (local), OpenRouter behind one
   normalized interface. Models are hot-swappable.
-- **Auth**: static API keys or **OAuth login** (PKCE + device flow) with
-  automatic token refresh, like Claude Code / jcode.
+- **Auth**: API keys, or **OAuth login** (PKCE + device flow, auto-refresh)
+  for providers that allow it. Claude works through an API key or through your
+  own Claude Code login (see [Claude](#claude-anthropic)).
 - **Smart routing**: heuristic classifier scores each model by capability, cost,
   and latency for the task's intent and complexity. Explicit overrides win.
 - **Agents as files**: Markdown + YAML frontmatter, auto-discovered. Each agent
@@ -50,9 +57,15 @@ flowchart TB
 - **Skills with progressive disclosure**: `SKILL.md` folders; descriptions are
   always indexed, bodies load on demand.
 - **Orchestration**: coordinator spawns specialists and fans out subtasks.
-- **Advisor**: keep the main agent on a cheaper model and let a stronger one
-  review the transcript at decision points (`--advisor`), with a retry-or-stop
-  guard and cheap `scout` / `refs` / `auditor` agents. See [USAGE](USAGE.md#advisor--tiered-agents).
+- **Advisor**: the main agent stays on a cheaper model; a stronger one reads the
+  whole transcript at decision points and answers `proceed`, `revise` or `stop`
+  (`--advisor`). It never writes code. See [Advisor](#advisor-and-helper-agents).
+- **Retry-or-stop guard**: the same failure three times and the agent stops and
+  reports instead of looping.
+- **Tiered helpers**: `scout`, `refs` and `auditor` run on the cheapest usable
+  model (`model: tier:small`); the auditor checks work in an isolated git worktree.
+- **Claude Code runtime**: the `claude` agent hands a task to your installed
+  Claude Code, which uses its own login. Thaum never handles Claude credentials.
 - **Full toolset**: read/write/edit/multiedit, ls/glob/grep, bash (+background),
   web fetch/search, todo, memory, MCP tools, and meta-tools that build agents
   and skills.
@@ -60,6 +73,8 @@ flowchart TB
   `mcp__<server>__<tool>`.
 - **Hooks + slash commands**: PreToolUse/PostToolUse shell hooks; `/command`
   prompt templates.
+- **Everyday CLI**: live streaming, resumable sessions, profiles, `--dry-run`
+  plans with cost estimates, `doctor`, and shell tab-completion.
 
 ## Install
 
@@ -214,6 +229,14 @@ thaum whichmodel "refactor the distributed cache layer"   # explain routing
 thaum mcp                        # list connected MCP servers
 ```
 
+Use a stronger advisor, or hand a task to Claude Code:
+
+```bash
+thaum run "migrate auth to the new session store" -m workhorse --advisor auto
+thaum run -a claude "add input validation to the signup form"
+thaum run "..." --advisor auto --dry-run   # see the plan, model and advisor first
+```
+
 Force a model, auto-approve tools, run non-interactively:
 
 ```bash
@@ -228,6 +251,31 @@ thaum run "Now check the token refresh path" -s 20260809-...   # resumes
 thaum sessions                                          # list saved sessions
 ```
 
+Save settings you use often as a profile:
+
+```bash
+thaum profile set work --agent coordinator --env THAUM_ADVISOR=auto --activate
+thaum doctor                     # checks keys, models, Claude Code, leftovers
+```
+
+## Advisor and helper agents
+
+A mid-tier model does the work, a frontier model advises, and
+cheap models do the searching.
+
+| Role | Runs on | Does |
+|---|---|---|
+| Main agent | the routed model, or `-m` | plans, edits, runs tests |
+| Advisor | `--advisor <model\|auto\|claude-code:opus>` | reads the transcript, replies `VERDICT: proceed\|revise\|stop` |
+| `scout` | `tier:small` | maps the repo: where is X |
+| `refs` | `tier:small` | every use of a symbol, before a rename |
+| `auditor` | `tier:small` | tests, lint and a diff review in an isolated worktree |
+
+The advisor is **off by default** and is consulted when the agent asks, when the
+same error happens twice, and once before finishing a run that changed files.
+At most 3 calls per run (`THAUM_ADVISOR_MAX`); an advisor weaker than the main
+model is not attached. Full details: [USAGE](USAGE.md#advisor--tiered-agents).
+
 ## Configuration
 
 - **Models**: edit `src/thaum/config.py`, or point `THAUM_CONFIG` at a YAML
@@ -239,10 +287,13 @@ thaum sessions                                          # list saved sessions
   ---
   name: my-agent
   description: When to use this agent.
-  model: workhorse        # catalog key, full id, or "auto"
+  model: workhorse        # catalog key, full id, "auto", or tier:<local|small|mid|frontier>
   effort: medium
   tools: [read_file, write_file, bash, grep]
   skills: [git-commit]
+  advisor: true           # may consult the advisor (default true)
+  isolation: worktree     # optional: run in a throwaway git worktree
+  # runtime: claude-code  # optional: hand the task to the `claude` CLI
   ---
   System prompt body...
   ```
@@ -275,13 +326,18 @@ thaum sessions                                          # list saved sessions
 | chat | small | latency matters |
 
 Complexity nudges the choice up a tier; explicit `--model` always wins.
+`tier:<name>` picks the best usable model in a tier, so an agent file works with
+whatever providers you have connected.
 
 ## Architecture
 
 ```
 src/thaum/
   config.py          model catalog + pricing + weights
-  router.py          intent/complexity -> model
+  router.py          intent/complexity -> model, tier:<name>
+  advisor.py         advisor calls, retry-or-stop tracking
+  claude_code.py     claude-code runtime (drives your `claude` CLI)
+  paths.py           ~/.thaum, and the one-time move from ~/.arccode
   providers/         base + anthropic + openai_compat (openai/ollama/openrouter)
   tools/             fs, shell, web, productivity, meta + registry
   agents/            loader + runtime loop + registry/*.md
@@ -316,26 +372,42 @@ spawn/orchestration, the tool suite above, an MCP stdio client, hooks,
 slash commands, and persistent resumable sessions. It is **resilient**: transient
 provider errors (429/5xx/timeouts) are retried with backoff, and an unavailable
 model fails over to the next usable one so a run still completes. **Not yet:**
-response streaming, a browser tool, sandboxed execution, tiered permission
-policies, background-task supervision, and an LLM-based (vs heuristic) router.
+a browser tool, sandboxed execution, tiered permission policies,
+background-task supervision, and an LLM-based (vs heuristic) router.
 Contributions welcome.
 
 ## Branding
 
-The thaum mark is a **routing hub** that fans out along an **arc** to three
-model-tier nodes, the visual of "route one task to the right model", rendered in
-the node-mesh style of the author's emblem. Theme is **red on black**.
+The mark is an **orbit**: the main agent at the centre, the advisor on the red
+arc above it, and three helpers below, which is how Thaum works. It shares the
+Arcana suite's system (dark rounded tile, silver lines and dots, Space Grotesk
+wordmark) with one accent colour, crimson `#E5121B`.
 
 | Asset | File |
 |---|---|
-| Emblem | [`docs/logo.svg`](docs/logo.svg) |
-| Wordmark | [`docs/logo-wordmark.svg`](docs/logo-wordmark.svg) |
-| Monochrome | [`docs/logo-mono.svg`](docs/logo-mono.svg) |
-| Favicon | [`docs/favicon.svg`](docs/favicon.svg) |
+| Mark | [`docs/logo.svg`](docs/logo.svg) |
+| Mark, monochrome | [`docs/logo-mono.svg`](docs/logo-mono.svg) |
+| Favicon / small sizes | [`docs/favicon.svg`](docs/favicon.svg) |
+| Wordmark | [`docs/logo-wordmark.svg`](docs/logo-wordmark.svg) (text uses `currentColor`) |
+| Wordmark on dark / light | [`on-dark`](docs/logo-wordmark-on-dark.svg) · [`on-light`](docs/logo-wordmark-on-light.svg) |
+| PNG, 512 px | [`docs/logo-512.png`](docs/logo-512.png) |
 | Theme tokens | [`docs/theme.css`](docs/theme.css) |
 
-Palette: `#FF5A5A` → `#E5121B` → `#7A0A0A` (accent node `#FF8A8A`) on
-black surfaces (`#060606` / `#141010`).
+Regenerate the files with `python scripts/build_logo.py <SpaceGrotesk-Bold.woff> docs`.
+
+## Moving from arccode
+
+Thaum was called **arccode** up to 0.5.0. The command, package and module are
+now `thaum`, with no alias.
+
+- `pip uninstall arccode && pipx install thaum` (or `pip install thaum`).
+- `ARCCODE_*` environment variables are now `THAUM_*`.
+- On first run, `~/.arccode` is **copied** to `~/.thaum` (never moved or
+  deleted), and saved profiles get their `ARCCODE_*` keys renamed. Remove
+  `~/.arccode` yourself when you're happy.
+- Rename project folders `./.arccode/` to `./.thaum/` by hand.
+  `thaum doctor` points out anything left over.
+- Anthropic is now API-key only; use the `claude` agent for your subscription.
 
 ## License
 
@@ -350,7 +422,7 @@ hardware and shares a common design language.
 
 | Product | |
 |---|---|
-| **Arcane Agents** (this repository) | Route every task to the right model, from one CLI. |
+| **Thaum** (this repository) | One CLI for every model: a main agent, an advisor, and cheap helpers. |
 | [Arcane Dictate](https://github.com/acnologiaslayer/arcane-dictate) | Press to talk, get text anywhere, fully on-device. |
 | [Arcane Canvas](https://github.com/acnologiaslayer/arcane-canvas) | Compose generative pipelines on an infinite node graph. |
 | [Arcane Speech](https://github.com/acnologiaslayer/arcane-speech) | Zero-shot multilingual speech synthesis. |
